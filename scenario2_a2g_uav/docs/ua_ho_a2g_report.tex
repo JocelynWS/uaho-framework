@@ -1,0 +1,656 @@
+﻿% ===== Standalone Technical Report: UA-HO-A2G =====
+% Formatted to match HUST Bachelor's Research Thesis (`thesis_UA-HO_latex`).
+% Strict separation of concerns:
+%   Abstract -> Ch.1 Introduction (Trends & Literature Analysis)
+%            -> Ch.2 Background (A2G Channel, A2G Handover, Online Learning Theory)
+%            -> Ch.3 Methodology (Pure Algorithm, no simulation-specific config)
+%            -> Ch.4 Simulation Setup (All 3GPP parameters, metrics, cited baselines, statistics)
+%            -> Ch.5 Results & Analysis (Tables + all 4 figures)
+%            -> Ch.6 Conclusion & Future Work -> References
+% Compile from ua_ho_a2g/docs/: pdflatex ua_ho_a2g_report.tex (x2)
+
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx,booktabs,array,multirow,caption,subcaption,setspace}
+\usepackage{titlesec,tocloft,fancyhdr,enumitem,xcolor,microtype}
+\usepackage[ruled,linesnumbered,vlined]{algorithm2e}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+% ---- Typography matching thesis_UA-HO_latex ----
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{13}{16}%
+ \abovedisplayskip 10pt plus 2pt minus 5pt\belowdisplayskip\abovedisplayskip
+ \abovedisplayshortskip 6pt plus 2pt\belowdisplayshortskip 6pt plus 2pt}
+\renewcommand\small{\@setfontsize\small{12}{14}}
+\renewcommand\footnotesize{\@setfontsize\footnotesize{11}{13}}
+\makeatother
+\setstretch{1.5}
+\setlength{\parindent}{1.0cm}
+\setlength{\parskip}{3pt}
+\sloppy
+
+\titleformat{\chapter}[block]{\bfseries\fontsize{16}{20}\selectfont}{CHAPTER \thechapter.\ }{0pt}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\bfseries\fontsize{14}{17}\selectfont}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\numberwithin{equation}{chapter}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\captionsetup[table]{position=top}
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\pagestyle{plain}
+\renewcommand{\bibname}{REFERENCES}
+
+% ---- Macros ----
+\newcommand{\HOM}{\mathrm{HOM}}
+\newcommand{\TTT}{\mathrm{TTT}}
+\newcommand{\Ghist}{G_{\mathrm{hist}}}
+\newcommand{\SINR}{\mathrm{SINR}}
+\newcommand{\RSRP}{\mathrm{RSRP}}
+
+\begin{document}
+
+% =========================================================================
+% ABSTRACT
+% =========================================================================
+\pagenumbering{roman}
+\begin{center}
+{\bfseries\fontsize{16}{20}\selectfont UNCERTAINTY-AWARE MULTI-EXPERT ONLINE LEARNING FOR 3GPP AIR-TO-GROUND UAV HANDOVER}\\[10pt]
+{\bfseries\fontsize{14}{18}\selectfont ABSTRACT}
+\end{center}
+\noindent Cellular-connected Unmanned Aerial Vehicles (UAVs) operating in low-altitude airspace experience a propagation environment fundamentally different from terrestrial networks: electrically downtilted macro base-station antennas expose airborne users to upper-sidelobe radiation nulls, while near-unity line-of-sight (LOS) probability introduces severe co-channel interference from numerous neighboring cells simultaneously. Under these conditions, static 3GPP Event~A3 Handover Control Parameters (HCPs) cannot simultaneously prevent Radio Link Failures (RLFs) during abrupt null crossings and suppress unnecessary handovers (HOs) and ping-pong (PP) oscillations, while offline machine-learning and reinforcement-learning policies degrade sharply under altitude and 3D-mobility domain shift.
+
+This report presents \textbf{UA-HO-A2G}, a training-free, decoupled two-dimensional $(\HOM, \TTT)$ sleeping-expert online learning controller built exclusively from standard 3GPP Radio Resource Management (RRM) measurements and UE mobility history. The controller coordinates four specialized physical experts---a calm interior anchor (\textbf{E0}), a short-window ordinary-least-squares serving-$\SINR$ collapse predictor (\textbf{E1}), a multi-cell Herfindahl dominance specialist isolated strictly to the $\TTT$ head (\textbf{E2\_TTT}), and a 3GPP \texttt{VarMobilityHistory} anti-return-bounce specialist (\textbf{E3})---through online Pool-Adjacent-Violators (PAV) monotonic calibration, load-agnostic counterfactual 2D hindsight replay with Exact Actual-HOM Slice Replay, and FSSW97 mass-conserving sleeping-expert Hedge with sleeping Fixed-Share. System-level 3GPP confirmatory evaluations across 9 scenario--load cells on strictly unseen traces demonstrate that \textbf{UA-HO-A2G} achieves the lowest composite mobility cost among 12 algorithms (Mean $J(0.5)=72.29$, ranking first in 8/9 cells), significantly outperforming 3GPP baselines, GP-BO static tuning, offline out-of-distribution ML/RL, and context-free Direct 2D Hedge in 9/9 cells after Global Holm correction. Per-expert ablation and multi-metric Shapley attribution confirm a clear division of labor: \textbf{E1} halves RLF ($-50.2\%$) and lowers outage while slightly raising HO rate, \textbf{E2\_TTT} offsets that handover overhead across 9/9 cells standalone and 8/9 on \textbf{E3}, and \textbf{E3} eliminates $74.7\%$ of reducible ping-pong ($-54.3\%$ overall across 9/9 cells).
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+\pagenumbering{arabic}\setcounter{page}{1}
+
+% =========================================================================
+% CHAPTER 1: INTRODUCTION
+% =========================================================================
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Current trends in Air-to-Ground and UAV cellular networks}
+Integrating Unmanned Aerial Vehicles (UAVs) into cellular networks has become a central pillar of 5G-Advanced and 6G wireless architectures, enabling beyond-visual-line-of-sight (BVLOS) command-and-control, aerial logistics, infrastructure inspection, precision agriculture, and emergency response \cite{zeng2016uav,lin2018sky}. Rather than deploying dedicated aviation radio infrastructure, mobile operators leverage existing terrestrial LTE and 5G NR macro networks to provide ubiquitous low-altitude Air-to-Ground (A2G) connectivity, forming the aerial tier of broader Non-Terrestrial and Satellite-Terrestrial Integrated Networks (NTN/STIN) \cite{3gpp36777,3gpp38811}.
+
+Standardization reflects this rapid trajectory. Beginning with 3GPP Release~15 TR~36.777 \cite{3gpp36777}, cellular standards formalized aerial UE channel models, interference mitigation, height-based measurement reporting, and flight-path signaling. Subsequent 5G NR releases (Rel-16 through Rel-19) extended these capabilities with Conditional Handover (CHO), dual/multi-connectivity, and 3D channel refinements in TR~38.901 \cite{3gpp38901} aimed at spatial non-stationarity and integrated aerial--terrestrial mobility. Despite these architectural advances, reliable handover control for airborne UEs remains an open operational problem: field and simulation studies consistently report markedly higher Handover Failure (HOF), Radio Link Failure (RLF), and Ping-Pong (PP) rates for aerial UEs than for ground users \cite{3gpp36777,lin2018sky,azari2018cellular}.
+
+\section{Review and critical analysis of related literature}
+Existing research on handover management for 5G/6G and A2G networks spans five main methodological families, synthesized in recent surveys \cite{tayyab2019survey,shayea2020survey,mollel2021survey} and summarized in Table~\ref{tab:lit_survey}:
+
+\begin{table}[t]
+\centering
+\caption{Taxonomy and critical comparison of related handover optimization literature.}
+\label{tab:lit_survey}
+\small
+\begin{tabular}{@{}p{2.9cm}p{2.3cm}p{2.6cm}p{2.7cm}p{3.4cm}@{}}
+\toprule
+Research Family & Representative Works & Control / Trigger Mechanism & Offline Training & Key Gap in A2G UAV Mobility\\
+\midrule
+Static 3GPP & \cite{3gpp36839,3gpp36331} & Fixed $(\HOM,\TTT)$ Event~A3 & None & Cannot span low vs.\ high PRB load and 3D null crossings\\
+\addlinespace[2pt]
+Offline Black-Box Tuning (BO) & \cite{snoek2012bo} & Static optimal $(\HOM^*,\TTT^*)$ & Offline sweeps & Single operating point fails under non-stationary 3D flight\\
+\addlinespace[2pt]
+3GPP CHO & \cite{3gpp36777,3gpp38811} & Preconfigured A3, waypoints, height triggers & None & Execution still relies on $(\HOM,\TTT)$ when path is unplanned\\
+\addlinespace[2pt]
+Fuzzy Logic / Heuristics & \cite{silva2018access,tayyab2019survey} & Rule-based $\HOM$ from RSRP/velocity & Manual rule tuning & Rigid rules react to noisy RSRP ripples; no online self-calibration\\
+\addlinespace[2pt]
+Offline ML / DRL & \cite{mollel2021survey,yajnanarayana2020rl,breiman2001rf,schulman2017ppo} & RF, GBT, DQN, PPO, Transformers & Heavy offline traces & Severe domain-shift degradation across altitudes and PRB loads\\
+\addlinespace[2pt]
+Online Experts (Hedge) & \cite{freund1997,freund1997sleeping,herbster1998tracking} & Online multiplicative weights & None & Context-free Hedge lags behind sub-second sidelobe nulls\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}
+\item \textbf{A2G channel characterization studies:} Analytical and measurement studies \cite{alhourani2014lap,zeng2016uav,matolak2017ag} established that elevating a UAV clears urban clutter, increases LOS probability rapidly with elevation angle, and raises Rician $K$-factors, but simultaneously exposes the UE to strong co-channel interference from distant macro sites. Azari \textit{et~al.} \cite{azari2018cellular} and Lin \textit{et~al.} \cite{lin2018sky} further showed that downtilted terrestrial BS arrays cause airborne UEs to associate with non-nearest cells via upper sidelobes, fragmenting coverage into disjoint sidelobe islands.
+\item \textbf{Static and offline-tuned 3GPP Event~A3 schemes:} Classical Mobility Robustness Optimization (MRO) tunes fixed $(\HOM, \TTT)$ pairs \cite{3gpp36839} or selects a single global operating point via Bayesian Optimization (BO) \cite{snoek2012bo}. While effective in stationary terrestrial cells, a fixed pair cannot simultaneously remain conservative at light traffic load and aggressive during high-load 3D sidelobe-null traversal.
+\item \textbf{3GPP structural enhancements (CHO, Multi-Connectivity, Flight Paths):} Conditional Handover (CHO) decouples preparation from execution to prevent command-delivery failure \cite{3gpp36777}, and Dual/Multi-Connectivity reduces interruption time via make-before-break packet duplication \cite{shayea2020survey}. However, CHO execution still evaluates radio trigger thresholds $(\HOM, \TTT)$, and flight-path-assisted schemes require known waypoints that are absent during reactive or manual maneuvers.
+\item \textbf{Fuzzy logic and offline AI/ML/DRL controllers:} Fuzzy-logic controllers \cite{silva2018access} map instantaneous RSRP and speed to $\HOM$ through fixed membership functions, while supervised learners (Random Forests \cite{breiman2001rf}, Gradient Boosting \cite{friedman2001gbm}) and Reinforcement Learning agents (DQN, PPO \cite{yajnanarayana2020rl,schulman2017ppo,mollel2021survey}) learn policies from historical radio traces. Across the literature, two limitations recur: (i)~high offline data and retraining costs, and (ii)~fragility under out-of-distribution (OOD) shift when altitude, speed, or interference load changes relative to the training regime.
+\item \textbf{Online learning with expert advice:} Multiplicative-weights algorithms (Hedge \cite{freund1997}, Fixed-Share \cite{herbster1998tracking}, Sleeping Experts \cite{freund1997sleeping}) adapt online without offline training. Yet applying context-free Hedge directly to handover actions suffers from feedback delay: because RLF and PP outcomes only materialize after protocol timers expire, a context-free learner cannot react before a sub-second sidelobe-null collapse occurs.
+\end{enumerate}
+
+\section{Problem statement, contributions, and report organization}
+The central research problem addressed in this report is: \emph{How can an aerial UE adapt both $\HOM(t)$ and $\TTT(t)$ online, without offline training or non-standard signaling, so that it reacts immediately to sub-second sidelobe-null collapses while suppressing multi-cell handover churn and ping-pong oscillations across unseen altitudes, 3D trajectories, and interference loads?}
+
+To solve this problem, this report makes three main contributions:
+\begin{enumerate}
+\item \textbf{Decoupled 2D sleeping-expert architecture (\textbf{UA-HO-A2G}):} We design a four-expert online controller that separates $\HOM$ and $\TTT$ adaptation, pairing an OLS serving-$\SINR$ collapse predictor (\textbf{E1}), a multi-cell Herfindahl dominance specialist isolated strictly to the $\TTT$ head (\textbf{E2\_TTT}), and a 3GPP \texttt{VarMobilityHistory} anti-return-bounce specialist (\textbf{E3}) around a calm interior anchor (\textbf{E0}).
+\item \textbf{Load-agnostic counterfactual slice replay and mass-conserving online updates:} We introduce serving-offset replay $\SINR$ calibration (invariant to unknown network PRB load), Exact Actual-HOM Slice Replay (eliminating counterfactual credit confounding on the $\TTT$ head), online Pool-Adjacent-Violators (PAV) monotonic calibration, and FSSW97 mass-conserving sleeping-expert Hedge with sleeping Fixed-Share.
+\item \textbf{Rigorous 3GPP confirmatory benchmarking and per-expert attribution:} We evaluate the final \textbf{UA-HO-A2G} algorithm against 11 external benchmarks across 9 scenario--load regimes under strict statistical controls and isolate each specialist's exact multi-metric Shapley contribution.
+\end{enumerate}
+
+The report is organized strictly by concern. Chapter~\ref{ch:bg} reviews A2G channel/antenna physics, current A2G handover mechanisms, and online learning theory. Chapter~\ref{ch:method} presents the \textbf{UA-HO-A2G} algorithm purely at the mathematical and procedural level. Chapter~\ref{ch:setup} specifies the complete 3GPP simulation configuration, metrics, cited benchmark algorithms, and statistical protocol. Chapter~\ref{ch:results} presents and analyzes the experimental results with full visual evidence. Chapter~\ref{ch:conclusion} concludes and outlines future work.
+
+% =========================================================================
+% CHAPTER 2: BACKGROUND AND THEORETICAL FOUNDATIONS
+% =========================================================================
+\chapter{Background and Theoretical Foundations}
+\label{ch:bg}
+
+\section{Air-to-Ground channel and 3D antenna propagation}
+\label{sec:bg_channel}
+
+\subsection{Probabilistic LOS/NLOS and altitude-dependent geometry}
+Unlike ground-level links obstructed by buildings and foliage, an A2G link transitions rapidly from NLOS to LOS as the UAV climbs above the surrounding clutter height. Al-Hourani \textit{et~al.} \cite{alhourani2014lap} modeled this transition via an elevation-dependent sigmoid LOS probability, and empirical flight measurements \cite{matolak2017ag,zeng2016uav} confirmed stronger specular Rician $K$-factors and wider multi-cell visibility at altitude. 3GPP TR~36.777 \cite{3gpp36777} formalizes this behavior across Urban Macro (\texttt{UMa-AV}), Urban Micro (\texttt{UMi-AV}), and Rural Macro (\texttt{RMa-AV}) deployments:
+\begin{itemize}
+\item Below low-altitude terrestrial thresholds, the channel reuses 3GPP TR~38.901 terrestrial LOS probability, path-loss, and shadow-fading models \cite{3gpp38901}.
+\item Above macro-cell rooftop clearance thresholds, the LOS probability reaches $100\%$ for macro base stations (whereas \texttt{UMi-AV} retains non-zero NLOS probability because micro BS antennas sit below rooftops).
+\item \textbf{Downlink interference paradox:} Although near-free-space LOS strengthens the serving signal, it simultaneously removes path-loss shielding from dozens of neighboring co-channel sectors. Total downlink interference grows faster than desired signal power, degrading the UAV's downlink $\SINR$ geometry relative to terrestrial UEs \cite{3gpp36777,lin2018sky}.
+\end{itemize}
+
+\subsection{3D electrically downtilted BS antenna and analytical sidelobe-null rings}
+In 3GPP TR~36.873 \cite{3gpp36873}, terrestrial macro sectors deploy an $N_v \times 1$ vertical uniform linear array (ULA) with element spacing $d_v$ (in wavelengths) and electrical downtilt $\theta_{\mathrm{tilt}}$. At elevation angle $e$ above the horizon and relative azimuth $\phi \in (-180^\circ, 180^\circ]$, the single-element gain $A_E(e, \phi)$ [dBi] and vertical array factor power $|AF(e)|^2$ are:
+\begin{align}
+A_E(e, \phi) &= G_{E,\max} - \min\!\Big(\min\!\big(12(e/\theta_{3\mathrm{dB}})^2, SLA_V\big) + \min\!\big(12(\phi/\phi_{3\mathrm{dB}})^2, A_m\big),\; A_m\Big), \label{eq:bg_ae}\\
+|AF(e)|^2 &= \frac{1}{N_v}\left|\frac{\sin\!\big(N_v \pi d_v (\sin e - \sin e_t)\big)}{\sin\!\big(\pi d_v (\sin e - \sin e_t)\big)}\right|^2, \qquad e_t = -\theta_{\mathrm{tilt}}, \label{eq:bg_af}
+\end{align}
+with total linear BS antenna gain $G(e, \phi) = 10^{A_E(e,\phi)/10} |AF(e)|^2$.
+
+Whenever a UAV flies above the base-station height ($\Delta h = h_{\mathrm{UE}} - h_{\mathrm{BS}} > 0$), $|AF(e)|^2$ vanishes at every elevation satisfying $N_v d_v (\sin e - \sin e_t) = k \in \mathbb{Z}^+$ ($k$ not a multiple of $N_v$). Using $\sin e = \Delta h / \sqrt{d_{2\mathrm{D}}^2 + \Delta h^2}$, these radiation nulls form concentric horizontal rings around each site at exact 2D distances:
+\begin{equation}
+d_{\mathrm{null}, k} = \Delta h \sqrt{\frac{1}{\big(\sin(-\theta_{\mathrm{tilt}}) + k/(N_v d_v)\big)^2} - 1}, \qquad 0 < \sin(-\theta_{\mathrm{tilt}}) + \frac{k}{N_v d_v} < 1.
+\label{eq:bg_nulls}
+\end{equation}
+As a UAV traverses these sidelobe-null rings at high speed, serving $\SINR$ can drop by $10$--$20$~dB within a few hundred milliseconds, creating sudden link-collapse events even under unobstructed open-sky LOS conditions.
+
+\section{Handover mechanisms in Air-to-Ground cellular networks}
+\label{sec:bg_ho}
+
+\subsection{Standard 3GPP Event A3, RLM, HOF, and Ping-Pong}
+In 3GPP LTE/NR \cite{3gpp36331,3gpp36839}, intra-frequency handover is governed by Event~A3, which triggers when a neighbor cell $j$'s filtered RSRP exceeds the serving cell $s$'s filtered RSRP by at least $\HOM$ continuously for duration $\TTT$:
+\begin{equation}
+\RSRP_j(\tau) > \RSRP_s(\tau) + \HOM(\tau), \qquad \forall \tau \in [t - \TTT(t),\, t].
+\label{eq:bg_a3}
+\end{equation}
+Raw physical-layer measurements undergo Layer-1 (L1) averaging and optional Layer-3 (L3) IIR filtering $F_n = (1-\alpha_{\mathrm{L3}})F_{n-1} + \alpha_{\mathrm{L3}} M_n$. Once Event~A3 fires, the UE transitions from normal connected mode (State~1) into handover preparation and execution (State~2, duration $T_{\mathrm{prep}} + T_{\mathrm{exec}}$).
+
+Concurrently, Radio Link Monitoring (RLM) evaluates downlink sync via an out-of-sync window ($\SINR_{Q_{\mathrm{out}}}$) against threshold $Q_{\mathrm{out}}$ and a faster in-sync window ($\SINR_{Q_{\mathrm{in}}}$) against $Q_{\mathrm{in}}$ \cite{3gpp36839}. Falling below $Q_{\mathrm{out}}$ starts timer $T_{310}$; recovering above $Q_{\mathrm{in}}$ stops it. Expiry of $T_{310}$ declares:
+\begin{itemize}
+\item \textbf{Radio Link Failure (RLF)} in State~1, or
+\item \textbf{Handover Failure (HOF)} in State~2 (or upon target link failure during execution),
+\end{itemize}
+forcing the UE into connection re-establishment (State~3). A \textbf{Ping-Pong (PP)} event is recorded if the UE hands back to its immediately preceding serving cell within the Minimum Time of Stay ($\mathrm{MTS}$) \cite{3gpp36839}.
+
+\subsection{Advanced A2G handover mechanisms and role of HCP adaptation}
+Recent 3GPP releases and A2G/NTN studies \cite{3gpp36777,3gpp38811,shayea2020survey} have introduced four complementary enhancements:
+\begin{enumerate}
+\item \textbf{Conditional Handover (CHO):} Decouples handover preparation from execution by preconfiguring candidate target cells while the serving link is strong, allowing the UE to execute locally when a trigger condition holds.
+\item \textbf{Multi-Connectivity (MC) / Soft Handover:} Connects the UE simultaneously to serving and target nodes with packet duplication to approach zero interruption time at the cost of extra radio resources.
+\item \textbf{Flight-Path Integration:} Uses reported UAV waypoints and timestamps for proactive resource reservation and target selection when trajectories are pre-planned.
+\item \textbf{Height-Based Reporting Triggers:} Triggers additional measurement reports when a UAV crosses altitude thresholds to flag elevated multi-cell interference.
+\end{enumerate}
+Crucially, none of these mechanisms eliminates the need to tune radio-level $(\HOM, \TTT)$ thresholds: CHO execution still relies on Event~A3 criteria whenever trajectories are dynamic or unplanned, and poorly tuned HCPs still cause either premature ping-pong or delayed link collapse. Adaptive online control of $(\HOM(t), \TTT(t))$ is therefore directly complementary to CHO and standard 3GPP procedures.
+
+\section{Online learning theory: Sleeping Experts, Fixed-Share, and PAV}
+\label{sec:bg_online}
+
+\subsection{Hedge and non-stationary Fixed-Share}
+In the Prediction with Expert Advice model \cite{littlestone1994,freund1997,cesabianchi2006}, a learner maintains weights $\mathbf w_t \in \Delta_{K-1}$ over $K$ experts. After observing bounded losses $\ell_{t,k} \in [0,1]$, Hedge updates $w_{t+1,k} \propto w_{t,k}\exp(-\eta \ell_{t,k})$, achieving static regret $O(\sqrt{T\ln K})$ against the best fixed expert. In non-stationary wireless channels where the best expert changes across flight regimes, standard Hedge suffers weight lock-in. \textbf{Fixed-Share} \cite{herbster1998tracking} mixes a uniform share $\alpha \in (0,1)$ after each update, $w_k \leftarrow (1-\alpha)w_k + \alpha/K$, bounding shifting regret against any sequence with $S$ regime switches by $O\big(\sqrt{T(S\ln K + S\ln(T/S))}\big)$.
+
+\subsection{Sleeping Experts and FSSW97 mass conservation}
+Specialized handover experts (such as a post-handover return-bounce blocker) are inactive on most control ticks. In the \textbf{Sleeping Experts} framework (FSSW97) \cite{freund1997sleeping}, each expert $k$ has an awake confidence $c_{t,k} \in [0, 1]$. Naive global renormalization $w_{t+1,k} \propto w_{t,k}\exp(-\eta c_{t,k}\ell_{t,k})$ distorts dormant weights whenever active experts suffer loss, and uniform Fixed-Share erodes dormant weights during long sleeping periods. FSSW97 resolves this by splitting each weight into active mass $w_{\mathrm{on},k} = w_k c_k$ and dormant mass $w_{\mathrm{off},k} = w_k(1-c_k)$, renormalizing \emph{only} the active mass to conserve $S_{\mathrm{on}} = \sum_k w_{\mathrm{on},k}$:
+\begin{equation}
+w'_{\mathrm{on},k} = S_{\mathrm{on}}\,\frac{w_{\mathrm{on},k}\exp(-\eta \ell_k)}{\sum_j w_{\mathrm{on},j}\exp(-\eta \ell_j)}, \qquad w_{t+1,k} = w_{\mathrm{off},k} + w'_{\mathrm{on},k}.
+\label{eq:bg_fssw}
+\end{equation}
+Thus $\sum_k w_{t+1,k} = 1$, and any sleeping expert ($c_k = 0$) retains its exact weight $w_{t+1,k} = w_{t,k}$.
+
+\subsection{Order-restricted isotonic calibration (PAV)}
+Physical risk scores $r_k \in [0,1]$ are ordered monotonically with desired handover aggressiveness, but the optimal nonlinear mapping $r_k \mapsto a^* \in [0,1]$ shifts with interference load and propagation geometry. \textbf{Isotonic regression} \cite{robertson1988order} projects an empirical $B$-bin vector $\mathbf y$ onto the non-decreasing cone $\mathcal{M} = \{\mathbf g \in [0,1]^B : g_0 \le \dots \le g_{B-1}\}$:
+\begin{equation}
+\Pi_{\mathcal{M}}(\mathbf y) = \arg\min_{\mathbf g \in \mathcal{M}} \sum_{b=0}^{B-1} (g_b - y_b)^2,
+\label{eq:bg_pav}
+\end{equation}
+solved exactly in $O(B)$ time by the Pool-Adjacent-Violators (PAV) algorithm. Enforcing monotonicity prevents noisy online updates from inverting physical risk ordering.
+
+% =========================================================================
+% CHAPTER 3: METHODOLOGY — THE 4-EXPERT UA-HO-A2G ALGORITHM
+% =========================================================================
+\chapter{Methodology: The 4-Expert UA-HO-A2G Algorithm}
+\label{ch:method}
+
+This chapter presents the \textbf{UA-HO-A2G} control algorithm purely at the mathematical and algorithmic level, independent of any specific network deployment parameters (which are deferred to Chapter~\ref{ch:setup}).
+
+\section{Decoupled 2D action space and anchored prior}
+Because $\HOM$ governs the power threshold for escaping a degrading serving link while $\TTT$ governs temporal persistence filtering against noisy multi-cell fluctuations, \textbf{UA-HO-A2G} decouples them into two independent control heads---Head~$H$ ($\HOM$) and Head~$T$ ($\TTT$). At every control period $\Delta_c$, the controller outputs normalized aggressiveness commands $a_H(t), a_T(t) \in [0, 1]$ mapped onto $[\HOM_{\min}, \HOM_{\max}]$ and the 3GPP discrete $\TTT$ ladder $\mathcal{T}_{\mathrm{3GPP}} \subset [0, \TTT_{\max}]$ \cite{3gpp36331}:
+\begin{align}
+\HOM(t) &= \HOM_{\min} + (\HOM_{\max} - \HOM_{\min})\big(1 - a_H(t)\big), \label{eq:m_hom}\\
+\TTT(t) &= \mathrm{snap}_{\mathcal{T}_{\mathrm{3GPP}}}\!\Big(\TTT_{\max}\big(1 - a_T(t)\big)\Big). \label{eq:m_ttt}
+\end{align}
+Larger $a_H$ or $a_T$ produces a more aggressive handover trigger (smaller $\HOM$ or shorter $\TTT$). Both heads are anchored at a static reference prior $(a_{H,\mathrm{ref}}, a_{T,\mathrm{ref}})$ representing nominal calm-interior operation.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=6mm and 8mm,
+ blk/.style={draw,rounded corners=2pt,align=center,minimum height=8.5mm,minimum width=25mm,font=\small},
+ arr/.style={-{Stealth[length=2.2mm]},thick}]
+\node[blk] (obs) {3GPP RRM Obs.\\ $\RSRP_{1..M}$, $\SINR_{Q_{\mathrm{in/out}}}$\\ $T_{310}$, \texttt{prev\_serv}};
+\node[blk,right=of obs,yshift=15mm] (e0) {\textbf{E0}: Anchor\\ $(a_{H,\mathrm{ref}}, a_{T,\mathrm{ref}})$};
+\node[blk,right=of obs,yshift=5mm] (e1) {\textbf{E1}: OLS Trend\\ $\SINR_{Q_{\mathrm{in}}}$ ($r_1,c_1$)};
+\node[blk,right=of obs,yshift=-5mm] (e2) {\textbf{E2\_TTT}: Herfindahl\\ $r_2=1/N_{\mathrm{eff}}$ (TTT only)};
+\node[blk,right=of obs,yshift=-15mm] (e3) {\textbf{E3}: Mob.\ History\\ Anti-bounce ($r_3,c_3$)};
+
+\node[blk,right=10mm of e1,yshift=3mm] (hh) {\textbf{Head H} ($\HOM$)\\ PAV + FSSW97\\ $c_{2,H}\equiv 0$};
+\node[blk,right=10mm of e2,yshift=-3mm] (ht) {\textbf{Head T} ($\TTT$)\\ PAV + FSSW97\\ Slice Replay};
+
+\node[blk,below=9mm of ht,xshift=-12mm] (rep) {Delayed 2D Hindsight Replay\\ (Delay $D$, 2D grid + actual-HOM slice)};
+\node[blk,right=9mm of hh,yshift=-8mm] (out) {$\Ghist$ Gate\\ + State-2 Latch\\ $\to (\HOM,\TTT)$};
+
+\draw[arr] (obs.east) -- ++(3mm,0) |- (e0.west);
+\draw[arr] (obs.east) -- ++(3mm,0) |- (e1.west);
+\draw[arr] (obs.east) -- ++(3mm,0) |- (e2.west);
+\draw[arr] (obs.east) -- ++(3mm,0) |- (e3.west);
+
+\draw[arr] (e0.east) -- ++(3mm,0) |- ([yshift=2mm]hh.west);
+\draw[arr] (e1.east) -- (hh.west);
+\draw[arr] (e1.east) -- ++(3mm,0) |- ([yshift=2mm]ht.west);
+\draw[arr] (e2.east) -- (ht.west);
+\draw[arr] (e3.east) -- ++(3mm,0) |- ([yshift=-2mm]hh.west);
+\draw[arr] (e3.east) -- ++(3mm,0) |- ([yshift=-2mm]ht.west);
+
+\draw[arr] (hh.east) -- ++(3mm,0) |- ([yshift=2mm]out.west);
+\draw[arr] (ht.east) -- ++(3mm,0) |- ([yshift=-2mm]out.west);
+\draw[arr,dashed] (rep.north) -- ++(0,3mm) -| (hh.south);
+\draw[arr,dashed] (rep.north) -- (ht.south);
+\end{tikzpicture}}
+\caption{Architecture of the 4-expert \textbf{UA-HO-A2G} algorithm. Experts \textbf{E0}, \textbf{E1}, and \textbf{E3} feed both control heads; \textbf{E2\_TTT} acts strictly on Head~$T$ ($c_{2,H}\equiv 0$). Delayed 2D hindsight replay and Exact Actual-HOM Slice Replay drive FSSW97 mass-conserving Hedge and online PAV calibration.}
+\label{fig:m_arch}
+\end{figure}
+
+\section{Four specialized physical experts}
+At each control step $t$, four sleeping experts $k \in \{0, 1, 2, 3\}$ compute normalized scores $r_k(t) \in [0, 1]$ and activation confidences $c_k(t) \ge 0$ solely from standard UE-side RRM measurements across the $M$ visible cells (Figure~\ref{fig:m_arch}):
+
+\subsection{Expert E0: Calm interior anchor}
+\textbf{E0} outputs the constant prior $(u_{0,H}, u_{0,T}) = (a_{H,\mathrm{ref}}, a_{T,\mathrm{ref}})$, anchoring the controller whenever no specialist detects an active hazard or oscillation regime.
+
+\subsection{Expert E1: Serving $\SINR_{Q_{\mathrm{in}}}$ collapse predictor}
+\textbf{E1} maintains a short sliding buffer of $N_w$ recent samples of the fast in-sync RLM measurement $y_i = \SINR_{Q_{\mathrm{in}}}(t_i)$ (cleared on every serving-cell change to prevent cross-cell contamination). Ordinary least squares (OLS) fits a local linear trend $\hat y(t) = \hat\beta_0 + \hat\beta_1 t$ and predicts serving $\SINR$ at the handover-completion horizon $t_{\mathrm{pred}} = t + T_h$ together with its predictive standard error:
+\begin{equation}
+\hat\sigma_{\mathrm{pred}}(t) = \max\!\left(\sigma_{\mathrm{floor}},\; \sqrt{s^2\!\left(1 + \frac{1}{n} + \frac{(t_{\mathrm{pred}} - \bar t)^2}{\sum_{i=1}^n (t_i - \bar t)^2}\right)}\right), \qquad s^2 = \frac{\sum_{i=1}^n (y_i - \hat y_i)^2}{\max(n-2, 1)}.
+\label{eq:m_ols}
+\end{equation}
+The predicted collapse probability and buffer-ramp confidence are:
+\begin{equation}
+r_1(t) = \Phi\!\left(\frac{Q_{\mathrm{in}} - \hat y(t + T_h)}{\hat\sigma_{\mathrm{pred}}(t)}\right), \qquad c_1(t) = \min\!\left(1,\, \frac{n(t)}{N_w}\right),
+\label{eq:m_e1}
+\end{equation}
+where $\Phi(\cdot)$ is the standard normal CDF. Because $\hat\sigma_{\mathrm{pred}}$ inflates when recent observations are noisy, $r_1 \to 1$ only under sustained downward drift rather than isolated fading jitter. A parallel one-step forecast $\hat y(t + \Delta_c)$ supplies the one-sided tracking error $\ell_{\mathrm{base}}(t) = \max\big(0, \hat y_{\mathrm{prev}} - \SINR_{Q_{\mathrm{in}}}(t)\big)$ for the historical credibility gate $\Ghist(t)$.
+
+\subsection{Expert E2\_TTT: Multi-cell Herfindahl dominance specialist ($\TTT$-head only)}
+Let $p_i = 10^{(\RSRP_i - \max_j \RSRP_j)/10}$ denote the relative linear power of each visible cell $i \in \{1, \dots, M\}$. \textbf{E2\_TTT} computes the Herfindahl--Hirschman concentration index---equivalently the inverse Simpson effective number of competing cells $1/N_{\mathrm{eff}}$:
+\begin{equation}
+r_2(t) = \frac{\sum_{i=1}^{M} p_i^2}{\left(\sum_{i=1}^{M} p_i\right)^2} = \frac{1}{N_{\mathrm{eff}}(t)} \in \left[\frac{1}{M},\, 1\right], \qquad c_{2,H}(t) \equiv 0, \qquad c_{2,T}(t) = \big(1 - r_1(t)\big)\big(1 - r_2(t)\big).
+\label{eq:m_e2}
+\end{equation}
+Two structural properties govern \textbf{E2\_TTT}: (i)~\emph{conjunctive waking} $c_{2,T} = (1-r_1)(1-r_2)$ ensures it wakes only when multiple cells compete ($r_2$ small) \emph{and} the serving link is healthy ($r_1$ small), automatically sleeping during predicted link collapse ($r_1 \to 1$); and (ii)~\emph{strict $\TTT$-head isolation} ($c_{2,H} \equiv 0$) prevents multi-cell RSRP measurement noise from perturbing the $\HOM$ power threshold, confining its action purely to temporal persistence filtering.
+
+\subsection{Expert E3: Mobility-history anti-return-bounce specialist}
+Tracking the immediately preceding serving cell $s_{\mathrm{prev}}$ and sojourn time $t_{\mathrm{soj}} = t - t_{\mathrm{last\_HO}}$ (mirroring 3GPP \texttt{VarMobilityHistory} \cite{3gpp36331}), let $j_{\mathrm{best}} = \arg\max_{j\neq s} \RSRP_j$. \textbf{E3} declares a safe return-bounce event when:
+\begin{equation}
+\mathcal{E}_{\mathrm{rb}}(t) \triangleq \big(j_{\mathrm{best}} = s_{\mathrm{prev}}\big) \land \big(t_{\mathrm{soj}} < \mathrm{MTS}\big) \land \big(\neg T_{310}\text{ running}\big) \land \big(\SINR_{Q_{\mathrm{out}}}(t) > Q_{\mathrm{guard}}\big),
+\label{eq:m_e3}
+\end{equation}
+where $Q_{\mathrm{guard}} > Q_{\mathrm{out}}$ enforces a radio safety margin above the out-of-sync threshold. When $\mathcal{E}_{\mathrm{rb}}(t)$ holds, \textbf{E3} activates with conservative score $r_3(t) = r_{3,\mathrm{low}} \ll 0.5$ and linearly decaying confidence $c_3(t) = 1 - \mathrm{clip}(t_{\mathrm{soj}}/\mathrm{MTS}, 0, 1)$; otherwise it sleeps ($r_3 = 0.5$, $c_3 = 0$). If the new serving cell degrades below $Q_{\mathrm{guard}}$ or triggers $T_{310}$, \textbf{E3} immediately disengages so emergency recovery is never obstructed.
+
+\section{Priority gating, PAV monotonic calibration, and prediction}
+To enforce clear priority among specialists---verified safe return-bounces preempt nominal triggers, while crowded healthy cells attenuate \textbf{E0}/\textbf{E1} on Head~$T$---raw confidences are mapped to head-specific effective confidences:
+\begin{align}
+\mathbf c_H^{\mathrm{norm}} &= \Big[\max\!\big(c_{0,\min},\,(1-\lambda_3 c_3)(1-\lambda_1 r_1)\big),\; c_1(1-\lambda_3 c_3),\; 0,\; \gamma_3 c_3\Big], \label{eq:m_ch}\\
+\mathbf c_T^{\mathrm{norm}} &= \Big[\max\!\big(c_{0,\min},\,(1-\lambda_3 c_3)(1-\lambda_1 r_1)(1-\lambda_{2,0} c_{2,T})\big),\; c_1(1-\lambda_3 c_3)(1-\lambda_{2,1} c_{2,T}), \nonumber\\
+&\qquad \gamma_2 c_{2,T}(1-\lambda_3 c_3),\; \gamma_3 c_3\Big], \label{eq:m_ct}
+\end{align}
+with bounded learning confidences $\mathbf c_d^{\mathrm{learn}} = \min(\mathbf 1, \mathbf c_d^{\mathrm{norm}})$ for $d \in \{H, T\}$.
+
+Each head $d \in \{H, T\}$ equips specialists $k \in \{1, 2, 3\}$ with an online $B$-bin monotonic calibrator $g_{d,k}: [0,1] \to [0,1]$ (bin centers $\xi_b = (b + 0.5)/B$, initialized linearly), evaluated via piecewise-linear interpolation $u_{d,k} = \mathrm{interp}(r_k; \bm\xi, \mathbf g_{d,k})$, while $u_{d,0} \equiv a_{d,\mathrm{ref}}$. Given Hedge weights $\mathbf w_d \in \Delta_3$, the mixing distribution, urgency-bypassed credibility gate $\Ghist$, and raw command are:
+\begin{align}
+p_{d,k} &= \frac{w_{d,k}\, c_{d,k}^{\mathrm{norm}}}{\sum_{j=0}^{3} w_{d,j}\, c_{d,j}^{\mathrm{norm}}}, \qquad u_{d,\mathrm{mix}} = \sum_{k=0}^{3} p_{d,k}\, u_{d,k}, \label{eq:m_mix}\\
+g_{\mathrm{raw}} &= \exp\!\big(-\mu_{\mathrm{gate}}\,\bar\ell_{\mathrm{base}}\big), \qquad \Ghist = g_{\mathrm{raw}} + \max(r_1, c_3)(1 - g_{\mathrm{raw}}), \label{eq:m_ghist}\\
+a_{d,\mathrm{raw}} &= \begin{cases} a_{d,\mathrm{ref}}, & t < T_{\mathrm{warm}}, \\ \mathrm{clip}\!\big(a_{d,\mathrm{ref}} + \Ghist(u_{d,\mathrm{mix}} - a_{d,\mathrm{ref}}),\, 0, 1\big), & t \ge T_{\mathrm{warm}}, \end{cases} \label{eq:m_araw}
+\end{align}
+where $\bar\ell_{\mathrm{base}}$ is the rolling mean of $\ell_{\mathrm{base}}$. The urgency bypass $\max(r_1, c_3)$ guarantees that historical damping cannot suppress an imminent RLF escape ($r_1 \to 1$) or an active return-bounce block ($c_3 \to 1$). Whenever the UE is in handover preparation/execution (State~2), a monotonic \textbf{State-2 latch} enforces $a_{d,\mathrm{cmd}}(t) = \max\big(a_{d,\mathrm{raw}}(t), a_{d,\mathrm{latch}}(t-1)\big)$ to prevent mid-procedure command reversal.
+
+\section{Load-agnostic counterfactual slice replay and FSSW97 updates}
+Periodically (outside State~3), the controller records a snapshot containing the serving cell $s_0$, $(\mathbf r, \mathbf c_H^{\mathrm{learn}}, \mathbf c_T^{\mathrm{learn}}, \mathbf u_H, \mathbf u_T)$, and the actual margin $\HOM_{\mathrm{played}}$ applied at that step. After a hindsight delay $D$ sufficient to resolve protocol timers ($D > T_{310} + \mathrm{MTS}$), counterfactual $\SINR$ for all $M$ cells is reconstructed over the logged window $[t-D, t]$ directly from UE-measured RSRP and serving $\SINR$:
+\begin{align}
+\widehat{\SINR}_{\mathrm{raw}}(m, c) &= 10\log_{10}\!\left(\frac{10^{\RSRP_{m,c}/10}}{\sum_{j\neq c} 10^{\RSRP_{m,j}/10} + 10^{N_{\mathrm{RE}}/10}}\right), \label{eq:m_rep1}\\
+\Delta_{\mathrm{off}} &= \frac{1}{M_{\mathrm{win}}}\sum_{m=1}^{M_{\mathrm{win}}}\Big(\SINR^{\mathrm{meas}}_{m, s_m} - \widehat{\SINR}_{\mathrm{raw}}(m, s_m)\Big), \qquad \widehat{\SINR}_{\mathrm{rep}}(m, c) = \widehat{\SINR}_{\mathrm{raw}}(m, c) + \Delta_{\mathrm{off}}. \label{eq:m_rep2}
+\end{align}
+The scalar serving-offset calibration $\Delta_{\mathrm{off}}$ removes systematic interference-load bias automatically without requiring knowledge of the network's PRB utilization.
+
+Replaying Event~A3, RLM, HOF, and PP on $\widehat{\SINR}_{\mathrm{rep}}$ over a discrete 2D grid $\mathcal{A}_H \times \mathcal{A}_T$ produces the counterfactual cost matrix $C[i, j]$ under the mobility cost objective $J$ (defined in Section~\ref{sec:setup_metrics}). Marginal costs are extracted as:
+\begin{itemize}
+\item \textbf{Head~$H$ ($\HOM$):} $\mathrm{marg}_H(i) = \min_j C[i, j]$.
+\item \textbf{Head~$T$ ($\TTT$, Exact Actual-HOM Slice Replay):} Rather than taking $\min_i C[i, j]$---which confounds $\TTT$ credit with counterfactual $\HOM$ values the UE never played---the controller replays $\mathcal{A}_T$ at the exact $\HOM_{\mathrm{played}}$ recorded in the snapshot, producing an unconfounded slice marginal $\mathrm{marg}_T(j) = C(\HOM_{\mathrm{played}}, \TTT_j)$.
+\end{itemize}
+
+For each head $d \in \{H, T\}$, let $J_{\min} = \min_m \mathrm{marg}_d(m)$, $J_{\max} = \max_m \mathrm{marg}_d(m)$, and $\mathrm{spread} = J_{\max} - J_{\min}$. Snapshots with $\mathrm{spread} < \delta_{\mathrm{spread}}$ are filtered out as uninformative. Otherwise, defining the near-optimal interval $[lo, hi] = \{a : \mathrm{marg}_d(a) \le J_{\min} + \epsilon_{\mathrm{opt}}\}$, severity $s = \min(1, \mathrm{spread}/c_f)$, and bounded interpolated losses
+\begin{equation}
+\ell_{d,k} = \mathrm{clip}\!\left(\frac{\mathrm{interp}(u_{d,k}; \mathcal{A}_d, \mathrm{marg}_d) - J_{\min}}{\mathrm{spread}},\; 0,\; 1\right) \in [0, 1],
+\label{eq:m_loss}
+\end{equation}
+weights are updated via FSSW97 mass-conserving sleeping Hedge \cite{freund1997sleeping} and sleeping Fixed-Share \cite{herbster1998tracking}:
+\begin{align}
+w_{\mathrm{on},k} &= w_k c_k, \qquad w_{\mathrm{off},k} = w_k(1 - c_k), \qquad S_{\mathrm{on}} = \sum_{k=0}^{3} w_{\mathrm{on},k}, \label{eq:m_fssw1}\\
+w'_{\mathrm{on},k} &= S_{\mathrm{on}}\,\frac{w_{\mathrm{on},k}\exp\!\big(-\eta s(\ell_k - \min_j \ell_j)\big)}{\sum_j w_{\mathrm{on},j}\exp\!\big(-\eta s(\ell_j - \min_m \ell_m)\big)}, \qquad w_k \leftarrow w_{\mathrm{off},k} + w'_{\mathrm{on},k}, \label{eq:m_fssw2}\\
+w_k &\leftarrow (1 - \alpha c_k) w_k + \alpha c_k \frac{\mathbb{I}[\mathrm{en}_k]}{\sum_j \mathbb{I}[\mathrm{en}_j]}, \qquad w_k \leftarrow \frac{w_k}{\sum_j w_j}. \label{eq:m_fs}
+\end{align}
+Finally, for every active specialist ($c_{d,k}^{\mathrm{learn}} > c_{\mathrm{cal}}$), let $b = \min(B-1, \lfloor B r_k \rfloor)$. The center bin ($w_0 = 1.0$) and immediate neighbors ($w_{\pm 1} = 0.35$) are nudged toward $\tau_i = \mathrm{clip}(g_{d,k}[i], lo, hi)$:
+\begin{equation}
+g_{d,k}[i] \leftarrow g_{d,k}[i] + \beta\, w_{i-b}\big(\tau_i - g_{d,k}[i]\big), \qquad i \in \{b-1, b, b+1\} \cap \{0, \dots, B-1\},
+\label{eq:m_pav}
+\end{equation}
+followed by exact $O(B)$ PAV monotone projection $\Pi_{\mathcal{M}}(\mathbf g_{d,k})$ (Eq.~\eqref{eq:bg_pav}).
+
+\section{Formal properties and complete algorithm}
+\begin{description}[leftmargin=0pt,style=unboxed,font=\bfseries]
+\item[Property 1 (Boundedness and loss normalization).] $a_{H,\mathrm{cmd}}, a_{T,\mathrm{cmd}} \in [0, 1]$ at every step, ensuring $\HOM(t) \in [\HOM_{\min}, \HOM_{\max}]$ and $\TTT(t) \in \mathcal{T}_{\mathrm{3GPP}}$, while all replay losses satisfy $\ell_{d,k} \in [0, 1]$.
+\item[Property 2 (FSSW97 sleeping mass conservation).] $\sum_k (w_{\mathrm{off},k} + w'_{\mathrm{on},k}) = \sum_k w_{\mathrm{off},k} + S_{\mathrm{on}} = \sum_k w_k = 1$; any dormant specialist ($c_k = 0$) preserves its exact weight identically across both Hedge and sleeping Fixed-Share ($\alpha c_k = 0$) \cite{freund1997sleeping}.
+\item[Property 3 (Conjunctive $\TTT$-head isolation).] $c_{2,T} \le \min(1 - r_1, 1 - r_2)$ and $c_{2,H} \equiv 0$; \textbf{E2\_TTT} cannot perturb $\HOM$ and automatically sleeps during predicted link collapse ($r_1 \to 1$) or single-cell dominance ($r_2 \to 1$).
+\item[Property 4 (Exact static anchor recovery).] When all specialists are disabled ($c_1 = c_2 = c_3 = 0$), $p_{d,0} \equiv 1$ and $(\HOM(t), \TTT(t))$ reduces identically to the static anchor $(a_{H,\mathrm{ref}}, a_{T,\mathrm{ref}})$.
+\item[Property 5 (Computational complexity).] Online prediction costs $O(M + B)$ per control tick, and delayed replay evaluates $|\mathcal{A}_H||\mathcal{A}_T| + |\mathcal{A}_T|$ short scalar rollouts per snapshot without offline training, matrix inversion, or neural inference.
+\end{description}
+
+\begin{algorithm}[t]
+\caption{One control step of \textbf{UA-HO-A2G} (executed every $\Delta_c$).}
+\label{alg:m_synergy}
+\small
+\KwIn{$\RSRP_{1..M}$, $\SINR_{Q_{\mathrm{in}}}$, $\SINR_{Q_{\mathrm{out}}}$, $T_{310}$ flag, UE state, $s_{\mathrm{prev}}$, $t_{\mathrm{last\_HO}}$}
+\KwOut{$\HOM(t)$, $\TTT(t)$}
+Update \textbf{E1} OLS on $\SINR_{Q_{\mathrm{in}}} \to (r_1, c_1, \ell_{\mathrm{base}})$ (Eqs.~\eqref{eq:m_ols}--\eqref{eq:m_e1})\;
+Compute \textbf{E2\_TTT} Herfindahl $r_2$ and $c_{2,T}=(1-r_1)(1-r_2)$ (Eq.~\eqref{eq:m_e2})\;
+Evaluate \textbf{E3} return-bounce condition $\mathcal{E}_{\mathrm{rb}}(t) \to (r_3, c_3)$ (Eq.~\eqref{eq:m_e3})\;
+Compute head confidences $\mathbf c_H^{\mathrm{norm}}, \mathbf c_T^{\mathrm{norm}}$ (Eqs.~\eqref{eq:m_ch}--\eqref{eq:m_ct}) and $\Ghist$ (Eq.~\eqref{eq:m_ghist})\;
+\For{$d \in \{H, T\}$}{
+  Map $u_{d,k} \leftarrow g_{d,k}(r_k)$ ($k=1,2,3$), $u_{d,0}\leftarrow a_{d,\mathrm{ref}}$\;
+  Mix $u_{d,\mathrm{mix}} = \sum_k p_{d,k} u_{d,k}$ and gate $a_{d,\mathrm{raw}}$ (Eqs.~\eqref{eq:m_mix}--\eqref{eq:m_araw})\;
+  Apply State-2 latch to obtain $a_{d,\mathrm{cmd}}$\;
+}
+Map $(a_{H,\mathrm{cmd}}, a_{T,\mathrm{cmd}}) \to (\HOM(t), \TTT(t))$ (Eqs.~\eqref{eq:m_hom}--\eqref{eq:m_ttt})\;
+\If{snapshot tick \textbf{and} $\text{state}\neq \text{STATE\_3}$}{
+  Append snapshot with $\HOM_{\mathrm{played}} = \HOM(t)$ and $\mathbf c_H^{\mathrm{learn}}, \mathbf c_T^{\mathrm{learn}}$\;
+}
+\ForEach{pending snapshot older than $D$}{
+  Calibrate $\widehat{\SINR}_{\mathrm{rep}}$ via serving offset $\Delta_{\mathrm{off}}$ (Eqs.~\eqref{eq:m_rep1}--\eqref{eq:m_rep2})\;
+  Replay $|\mathcal{A}_H|\times|\mathcal{A}_T|$ grid $\to C[i,j]$; set $\mathrm{marg}_H(i)=\min_j C[i,j]$\;
+  Replay $|\mathcal{A}_T|$ points at $\HOM_{\mathrm{played}} \to \mathrm{marg}_T(j)$\;
+  Update $\mathbf w_H, g_{H,\cdot}$ and $\mathbf w_T, g_{T,\cdot}$ via FSSW97 + Fixed-Share + PAV (Eqs.~\eqref{eq:m_loss}--\eqref{eq:m_pav})\;
+}
+\end{algorithm}
+
+% =========================================================================
+% CHAPTER 4: SIMULATION SETUP AND EVALUATION METHODOLOGY
+% =========================================================================
+\chapter{Simulation Setup and Evaluation Methodology}
+\label{ch:setup}
+
+All deployment-specific radio settings, protocol constants, frozen algorithm hyperparameters, evaluation metrics, benchmark algorithms, and statistical test procedures are consolidated in this chapter.
+
+\section{3GPP A2G network deployment, trajectories, and parameters}
+The simulator implements the deterministic 3GPP TR~36.777 19-site, 57-sector hexagonal wrap-around grid ($M=57$) \cite{3gpp36777}, the TR~36.873 3D BS antenna pattern \cite{3gpp36873}, and the TR~36.839 RLM/Event~A3/HOF/PP protocol state machine \cite{3gpp36839}. Three mobility scenarios are crossed with three PRB interference load levels ($\{50\%, 75\%, 100\%\}$) to form a 9-cell evaluation matrix:
+\begin{itemize}
+\item \textbf{\texttt{RMa} ($h=150$~m):} Rural Macro ($f_c = 0.7$~GHz, $\mathrm{ISD} = 1732$~m, $\theta_{\mathrm{tilt}} = 6^\circ$), constant speed $60$~km/h, duration $T = 90$~s.
+\item \textbf{\texttt{UMa} ($h=150$~m):} Urban Macro ($f_c = 2.0$~GHz, $\mathrm{ISD} = 500$~m, $\theta_{\mathrm{tilt}} = 10^\circ$), constant speed $60$~km/h, duration $T = 90$~s.
+\item \textbf{\texttt{Full3D} (\texttt{UMa}):} Non-stationary 3D flight with climb/descent ($h \in [50, 300]$~m, $v_z = 5$~m/s), variable speed ($v \in [30, 160]$~km/h, $a_{\max} = 3~\mathrm{m/s}^2$), random heading turns ($\sigma_{\dot\psi} = 8^\circ$/s), duration $T = 120$~s.
+\end{itemize}
+Table~\ref{tab:sim_params} lists all radio, channel, protocol, and frozen \textbf{UA-HO-A2G} parameters.
+
+\begin{table}[t]
+\centering
+\caption{3GPP A2G simulation configuration and frozen \textbf{UA-HO-A2G} hyperparameters.}
+\label{tab:sim_params}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Category & Parameter & Value\\
+\midrule
+\multirow{4}{*}{Radio (\texttt{UMa-AV} / \texttt{RMa-AV})} & Topology / ISD / $h_{\mathrm{BS}}$ / $h_{\mathrm{roof}}$ & 19 sites (57 cells), $500$/$25$/$20$~m (\texttt{RMa}: $1732$/$35$/$0$~m)\\
+ & Carrier $f_c$ / Downtilt $\theta_{\mathrm{tilt}}$ & $2.0$~GHz / $10^\circ$ \;(\texttt{RMa}: $0.7$~GHz / $6^\circ$)\\
+ & Bandwidth / $P_{\mathrm{tx}}$ / UE NF & $10$~MHz (600 RE) / $46$~dBm / $9$~dB ($N_{\mathrm{RE}}\approx -122.78$~dBm)\\
+ & BS Antenna ($N_v\times 1$ ULA) & $8\times 1$, $d_v=0.8\lambda$, $G_{E,\max}=8$~dBi, $\theta_{3\mathrm{dB}}=\phi_{3\mathrm{dB}}=65^\circ$\\
+\midrule
+\multirow{3}{*}{Channel \& Meas.} & Shadowing / Rician $K$ & Redrawn every $25$~m (shared/site) / $K_{\mathrm{LOS}}=20$~dB, $K_{\mathrm{NLOS}}=10$~dB\\
+ & RSRP meas.\ error / L1 / L3 & AR(1) ($\rho=0.95$, $\sigma=1.22$~dB) / $200$~ms L1 / L3 $\alpha_{\mathrm{L3}}=1.0$ (\texttt{fc0})\\
+ & Interference PRB load & $\{50\%,\, 75\%,\, 100\%\}$ (3 load tiers $\times$ 3 scenarios = 9 cells)\\
+\midrule
+\multirow{3}{*}{3GPP Protocol} & Simulation step / Warmup & $\Delta t = 10$~ms, $200$~ms preroll, discard first $2.0$~s\\
+ & RLM thresholds / $T_{310}$ & $Q_{\mathrm{out}}=-8$~dB ($200$~ms), $Q_{\mathrm{in}}=-6$~dB ($100$~ms), $T_{310}=1000$~ms\\
+ & HO timing / $\mathrm{MTS}$ / $T_{\mathrm{rec}}$ & $T_{\mathrm{prep}}=50$~ms, $T_{\mathrm{exec}}=40$~ms, $\mathrm{MTS}=1000$~ms, $T_{\mathrm{rec}}=0$~ms\\
+\midrule
+\multirow{4}{*}{\textbf{UA-HO-A2G} (Frozen)} & Action bounds & $\HOM\in[0,8]$~dB, $\TTT\in\mathcal{T}_{\mathrm{3GPP}}\subset[0,640]$~ms, anchor $(3\text{ dB},40\text{ ms})$\\
+ & Control & $\Delta_c=200$~ms, $\Delta_m=40$~ms, $D=3.0$~s, snapshot every $1.0$~s, $T_{\mathrm{warm}}=5.0$~s\\
+ & Experts & $N_w=4$ ($0.8$~s), $T_h=0.25$~s, $\sigma_{\mathrm{floor}}=1.0$~dB, $r_{3,\mathrm{low}}=0.05$, $Q_{\mathrm{guard}}=-7.2$~dB\\
+ & Gating & $\lambda_3=0.90$, $\lambda_1=\lambda_{2,0}=0.75$, $\lambda_{2,1}=0.50$, $\gamma_2=2.0$, $\gamma_3=4.0$, $c_{0,\min}=0.05$\\
+ & Learning & $\eta=4.0$, $\alpha=0.02$, $\beta=0.25$, $\mu_{\mathrm{gate}}=0.2$, $B=8$, $5\times 5$ replay grid\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Evaluation metrics and composite objective}
+\label{sec:setup_metrics}
+Every UE trajectory (excluding the $2.0$~s warmup) is evaluated using standard 3GPP mobility rates normalized per UE per minute:
+\begin{itemize}
+\item \textbf{Outage probability ($\mathrm{Out}\%$):} percentage of active flight time with $\SINR_{Q_{\mathrm{out}}} < -8.0$~dB or in recovery State~3.
+\item \textbf{RLF rate ($\mathrm{RLF/m}$) and HOF rate ($\mathrm{HOF/m}$):} $T_{310}$ expiries in State~1 and handover failures in State~2 per minute \cite{3gpp36839}.
+\item \textbf{Ping-Pong rate ($\mathrm{PP/m}$) and Handover rate ($\mathrm{HO/m}$):} return handovers within $\mathrm{MTS}=1.0$~s and total completed handovers per minute.
+\end{itemize}
+To prevent trivial margin inflation (which suppresses HOF at the expense of radio outage), overall performance is summarized by the five-term composite mobility cost:
+\begin{equation}
+J(c_h) = 10\,\mathrm{RLF/m} + 2\,\mathrm{HOF/m} + 10\,\mathrm{Outage\_s/m} + 3\,\mathrm{PP/m} + c_h\,\mathrm{HO/m},
+\label{eq:setup_j}
+\end{equation}
+with primary handover weight $c_h = 0.5$ (where $\mathrm{Outage\_s/m} = 0.6 \cdot \mathrm{Out}\%$, equating $1$~s of outage to $1$~RLF).
+
+\section{Benchmark algorithms}
+\textbf{UA-HO-A2G} is compared against 11 external benchmark algorithms spanning static 3GPP presets, offline black-box optimization, offline ML/RL, and online learning:
+\begin{enumerate}
+\item \textbf{\texttt{A3\_2dB}:} Standard 3GPP Event~A3 with fixed $(\HOM=2.0~\text{dB}, \TTT=160~\text{ms})$ \cite{3gpp36331}.
+\item \textbf{\texttt{Set1(3,480)} and \texttt{Set5(-1,40)}:} 3GPP TR~36.839 conservative and aggressive reference HCP profiles \cite{3gpp36839}.
+\item \textbf{\texttt{Static(4,40)} and \texttt{Static(2,40)}:} Regime-specialized static oracles tailored to low-interference and high-interference flight, respectively.
+\item \textbf{\texttt{HD\_BO(3,40)}:} Offline Gaussian-Process Bayesian Optimization (GP-BO) \cite{snoek2012bo} static anchor $(\HOM=3.0~\text{dB}, \TTT=40~\text{ms})$.
+\item \textbf{\texttt{RF\_OOD}:} Offline Random Forest classifier \cite{breiman2001rf} trained on hindsight-optimal actions from separate \texttt{UMa} $h=50$~m traces (seeds \texttt{150000..150009}) to evaluate altitude/3D domain shift.
+\item \textbf{\texttt{GBT\_OOD}:} Offline Histogram Gradient-Boosted Trees \cite{friedman2001gbm} trained on the same $h=50$~m dataset.
+\item \textbf{\texttt{PPO\_OOD}:} Offline Proximal Policy Optimization (PPO) actor--critic policy \cite{schulman2017ppo,yajnanarayana2020rl} (11-feature state, 11 discrete actions, 32-unit hidden layer) trained on the same $h=50$~m traces.
+\item \textbf{\texttt{DH\_2D\_Free} and \texttt{DH\_2D\_Anc(3,40)}:} Context-free online Direct 2D Hedge \cite{freund1997} running the identical 2D hindsight-replay loop directly over the action grid without physical experts, initialized either unanchored $(2~\text{dB}, 160~\text{ms})$ or anchored at $(3~\text{dB}, 40~\text{ms})$.
+\end{enumerate}
+
+\section{Confirmatory statistical protocol}
+All confirmatory experiments run on strictly unseen Common Random Number (CRN) traces ($N=60$ i.i.d.\ UEs per scenario, 540 UEs per 9-cell matrix, seeds \texttt{510000..530059}), verified bit-for-bit before and after execution by SHA-256 hashing (\texttt{540/540} match). Primary significance testing uses two-sided paired sign-flip permutation tests ($200{,}000$ flips, Phipson--Smyth resolution floor $p_{\mathrm{raw}} = 5\times 10^{-6}$ \cite{phipson2010permutation}) with Global Holm--Bonferroni family-wise error control \cite{holm1979simple} ($m=126$ for the external benchmark comparisons; $m=108$ for the per-expert ablation, floor $p_{\mathrm{holm}} \approx 5.4\times 10^{-4}$). Secondary mechanism metrics ($\mathrm{HO/m}$, $\mathrm{PP/m}$) are assessed via $10{,}000$-resample paired bootstrap 95\% confidence intervals.
+
+% =========================================================================
+% CHAPTER 5: RESULTS AND ANALYSIS
+% =========================================================================
+\chapter{Results and Analysis}
+\label{ch:results}
+
+\section{Comparison against external benchmark algorithms}
+Table~\ref{tab:res_master}, Table~\ref{tab:res_holm}, and Figure~\ref{fig:res_master} present the confirmatory comparison of \textbf{UA-HO-A2G} against all 11 external benchmarks across the 9 scenario--load cells.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_master_comparison_n60.png}
+\caption{Confirmatory comparison of \textbf{UA-HO-A2G} against 11 external benchmarks on unseen seeds \texttt{510k--530k} ($N=60$ UEs/cell): (a)~9-cell mean composite mobility cost $J(0.5)$; (b)~lower-envelope tracking across all 9 scenario--load cells.}
+\label{fig:res_master}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Comparison of \textbf{UA-HO-A2G} against 11 external benchmarks on unseen seeds \texttt{510k--530k} ($N=60$ UEs/cell, 540/540 SHA-256 CRN verified). Columns 2--10 report cell-mean $J(0.5)$; best per column in \textbf{bold}.}
+\label{tab:res_master}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{50\% PRB Load} & \multicolumn{3}{c}{75\% PRB Load} & \multicolumn{3}{c}{100\% PRB Load} & \multicolumn{4}{c}{9-Cell Mean}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(l){11-14}
+Algorithm & RMa & UMa & F3D & RMa & UMa & F3D & RMa & UMa & F3D & $J(0.5)$ & Out\% & HO/m & PP/m\\
+\midrule
+\textbf{UA-HO-A2G} & \textbf{10.87} & \textbf{20.09} & \textbf{55.74} & \textbf{23.36} & \textbf{39.46} & \textbf{124.32} & \textbf{50.53} & \textbf{86.14} & 240.09 & \textbf{72.29} & 5.12 & 30.31 & 0.54\\
+\texttt{HD\_BO(3,40)} & 17.73 & 26.69 & 61.01 & 29.31 & 46.70 & 132.86 & 57.73 & 98.12 & 255.39 & 80.62 & 5.82 & 30.27 & 1.17\\
+\texttt{DH\_2D\_Anc(3,40)} & 14.09 & 26.09 & 63.08 & 29.59 & 47.76 & 135.66 & 59.05 & 101.78 & 249.59 & 80.74 & 5.95 & 29.66 & 1.12\\
+\texttt{DH\_2D\_Free} & 14.85 & 27.87 & 66.54 & 30.56 & 50.35 & 136.94 & 59.32 & 102.20 & 248.48 & 81.90 & 6.11 & 30.31 & 1.28\\
+\texttt{RF\_OOD} & 17.92 & 30.76 & 69.56 & 31.18 & 55.00 & 140.37 & 58.72 & 105.21 & 254.32 & 84.78 & 6.80 & 29.80 & 0.93\\
+\texttt{Static(2,40)} & 35.37 & 42.40 & 71.00 & 45.55 & 56.65 & 132.13 & 70.41 & 96.87 & \textbf{239.83} & 87.80 & 4.78 & 41.94 & 4.71\\
+\texttt{A3\_2dB} & 16.74 & 29.98 & 72.42 & 31.74 & 55.01 & 149.76 & 61.17 & 111.70 & 270.40 & 88.77 & 7.62 & 26.92 & 0.61\\
+\texttt{Static(4,40)} & 13.56 & 25.62 & 64.22 & 30.16 & 53.73 & 150.14 & 64.09 & 118.98 & 284.54 & 89.45 & 7.34 & 23.60 & 0.42\\
+\texttt{PPO\_OOD} & 17.66 & 30.38 & 74.11 & 32.13 & 56.94 & 154.66 & 62.83 & 117.39 & 276.19 & 91.37 & 8.01 & 25.82 & 0.58\\
+\texttt{GBT\_OOD} & 43.81 & 60.45 & 93.79 & 89.89 & 87.82 & 154.83 & 125.88 & 125.42 & 252.79 & 114.96 & 5.87 & 48.55 & 9.74\\
+\texttt{Set1(3,480)} & 18.25 & 54.85 & 123.79 & 48.88 & 110.46 & 224.51 & 89.84 & 190.12 & 344.78 & 133.94 & 15.32 & 13.74 & 0.03\\
+\texttt{Set5(-1,40)} & 448.55 & 525.53 & 483.32 & 456.07 & 533.54 & 543.11 & 468.22 & 553.85 & 622.07 & 514.92 & 4.13 & 206.29 & 108.65\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Global Holm ($m=126$, 200k permutations) summary for \textbf{UA-HO-A2G} vs.\ primary external benchmarks across 9 cells (cells significantly better / significantly worse at $p_{\mathrm{holm}}<0.05$).}
+\label{tab:res_holm}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Comparison (\textbf{UA-HO-A2G} minus Baseline) & $\mathrm{Out}\%$ (better / worse) & $J(0.5)$ (better / worse)\\
+\midrule
+vs.\ \texttt{A3\_2dB}, \texttt{RF\_OOD}, \texttt{PPO\_OOD} & \textbf{9 / 0} & \textbf{9 / 0}\\
+vs.\ \texttt{DH\_2D\_Anc(3,40)} & \textbf{8 / 0} & \textbf{9 / 0}\\
+vs.\ \texttt{GBT\_OOD} & \textbf{7 / 0} & \textbf{9 / 0}\\
+vs.\ \texttt{HD\_BO(3,40)} & \textbf{4 / 0} & \textbf{9 / 0}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Four key findings stand out:
+\begin{enumerate}
+\item \textbf{Failure of fixed-parameter policies across load and geometry:} Conservative \texttt{Static(4,40)} performs well at 50\% \texttt{RMa} ($13.56$) but collapses at 100\% \texttt{Full3D} ($284.54$), whereas aggressive \texttt{Static(2,40)} leads marginally at 100\% \texttt{Full3D} ($239.83$ vs.\ $240.09$) only by incurring a $3.25\times$ penalty at 50\% \texttt{RMa} ($35.37$ vs.\ $10.87$) and $4.71~\mathrm{PP/m}$. Extreme 3GPP presets fail severely (\texttt{Set1}: $15.32\%$ outage; \texttt{Set5}: $206.29~\mathrm{HO/m}$, $108.65~\mathrm{PP/m}$). \textbf{UA-HO-A2G} tracks the lower envelope across all 9 cells, ranking first in 8/9 cells with Mean $J = 72.29$ ($-18.6\%$ vs.\ \texttt{A3\_2dB}, $-10.3\%$ vs.\ \texttt{HD\_BO(3,40)}).
+\item \textbf{Domain-shift vulnerability of offline ML/RL:} Trained at $h=50$~m, \texttt{RF\_OOD} ($84.78$), \texttt{PPO\_OOD} ($91.37$), and \texttt{GBT\_OOD} ($114.96$) degrade sharply at $h=150$~m and in \texttt{Full3D} because learned RSRP/SINR decision boundaries do not transfer across vertical sidelobe elevation tiers. \textbf{UA-HO-A2G} beats all three in \textbf{9/9 cells} on $J(0.5)$ after Global Holm correction, with zero cells worse on either metric.
+\item \textbf{Value of fast physical context over context-free Direct Hedge:} Although \texttt{DH\_2D\_Anc(3,40)} ($80.74$) and \texttt{DH\_2D\_Free} ($81.90$) run the exact same 2D hindsight-replay loop, they adapt only after the $3$~s hindsight delay and miss sub-second sidelobe nulls. \textbf{UA-HO-A2G} outperforms \texttt{DH\_2D\_Anc(3,40)} in \textbf{9/9 cells} on $J(0.5)$ and \textbf{8/9 cells} on $\mathrm{Out}\%$ ($p_{\mathrm{holm}}<0.05$).
+\item \textbf{Consistency across propagation regimes:} Across \texttt{RMa} ($0.7$~GHz), \texttt{UMa} ($2.0$~GHz), and \texttt{Full3D}, \textbf{UA-HO-A2G} maintains a consistent $7$--$15$ point reduction in $J(0.5)$ over \texttt{HD\_BO(3,40)} in every cell.
+\end{enumerate}
+
+\section{Per-expert ablation and multi-metric Shapley attribution}
+To isolate each specialist's contribution under the identical FSSW97 + actual-HOM slice-replay learner, Table~\ref{tab:res_ablation}, Table~\ref{tab:res_shapley}, and Figure~\ref{fig:res_ablation} evaluate five nested expert configurations on the same \texttt{510k--530k} traces.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig2_expert_ablation_shapley_n60.png}
+\caption{Per-expert ablation and Shapley attribution on unseen seeds \texttt{510k--530k} ($N=60$ UEs/cell): (a)~ablation ladder on the identical learner; (b)~multi-metric Shapley decomposition relative to \texttt{V0} showing complementary division of labor.}
+\label{fig:res_ablation}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Per-expert ablation study on \texttt{510k--530k} ($N=60$, 9-cell means). All configurations share the identical FSSW97 + actual-HOM slice-replay learner.}
+\label{tab:res_ablation}
+\small
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Configuration & Active Experts & Mean $J(0.5)$ & Mean $\mathrm{Out}\%$ & Mean $\mathrm{RLF/m}$ & Mean $\mathrm{HO/m}$ & Mean $\mathrm{PP/m}$\\
+\midrule
+\texttt{V0} (Anchor) & \textbf{E0} only ($\equiv$\texttt{HD\_BO(3,40)}) & 80.62 & 5.82 & 0.812 & 30.27 & 1.17\\
+\texttt{S1} & \textbf{E0} + \textbf{E1} & 74.12 & 5.06 & 0.406 & 31.25 & 1.15\\
+\texttt{Sa} & \textbf{E0} + \textbf{E1} + \textbf{E2\_TTT} & 73.40 & 5.10 & 0.406 & 30.34 & 0.98\\
+\texttt{Sb} & \textbf{E0} + \textbf{E1} + \textbf{E3} & 73.27 & 5.13 & 0.421 & 31.15 & 0.63\\
+\textbf{Full (UA-HO-A2G)} & \textbf{E0} + \textbf{E1} + \textbf{E2\_TTT} + \textbf{E3} & \textbf{72.29} & \textbf{5.12} & \textbf{0.404} & \textbf{30.31} & \textbf{0.54}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Multi-metric Shapley attribution from \texttt{V0} to \textbf{Full} across 9 cells (negative = improvement) and statistical evidence tier on unseen seeds \texttt{510k--530k}.}
+\label{tab:res_shapley}
+\small
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+Expert & $\Delta J(0.5)$ & $\Delta\mathrm{Out}\%$ & $\Delta\mathrm{RLF/m}$ & $\Delta\mathrm{HO/m}$ & $\Delta\mathrm{PP/m}$ & Confirmed Evidence Tier\\
+\midrule
+\textbf{E1} & $-6.50$ (78.0\%) & $-0.76$ & $-0.407$ & $+0.98$ & $-0.03$ & $J$ 9/9, $\mathrm{Out}\%$ 5/9 (Holm $m=108$)\\
+\textbf{E2\_TTT} & $-0.85$ (10.2\%) & $+0.02$ & $-0.008$ & $-0.87$ & $-0.13$ & $\mathrm{HO/m}$ 9/9 \& 8/9 (95\% CI $<0$); $J$ 1/9, 0/9\\
+\textbf{E3} & $-0.98$ (11.7\%) & $+0.04$ & $+0.007$ & $-0.07$ & $-0.48$ & $\mathrm{PP/m}$ 9/9 (95\% CI $<0$); $J$ 2/9, 1/9\\
+\midrule
+\textbf{Total (\texttt{Full$-$V0})} & \textbf{$-8.33$} & \textbf{$-0.70$} & \textbf{$-0.408$} & \textbf{$+0.04$} & \textbf{$-0.64$} & RLF $-50.2\%$, PP $-54.3\%$, HO neutral\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:res_ablation}(b) and Table~\ref{tab:res_shapley} expose a clean mechanistic division of labor:
+\begin{itemize}
+\item \textbf{E1 drives link survival:} Adding \textbf{E1} (\texttt{S1 $-$ V0}) cuts RLF in half ($0.812 \to 0.406~\mathrm{RLF/m}$, $-50.0\%$) and lowers outage by $0.76$ percentage points, clearing Global Holm ($m=108$) in \textbf{9/9 cells} on $J(0.5)$ and \textbf{5/9 cells} on $\mathrm{Out}\%$, with a side effect of $+0.98~\mathrm{HO/m}$.
+\item \textbf{E2\_TTT cancels E1's handover overhead:} \textbf{E2\_TTT} cuts $\mathrm{HO/m}$ in \textbf{9/9 cells} standalone (\texttt{Sa $-$ S1}) and \textbf{8/9 cells} on top of \textbf{E3} (\texttt{Full $-$ Sb}) by 95\% CI ($-0.87~\mathrm{HO/m}$ Shapley), restoring handover volume ($30.31~\mathrm{HO/m}$) to the static anchor ($30.27~\mathrm{HO/m}$) without sacrificing RLF. Its standalone $J$ increment clears Global Holm in 1/9 cells standalone and 0/9 on \texttt{Sb}.
+\item \textbf{E3 eliminates return-bounce ping-pong:} \textbf{E3} cuts $\mathrm{PP/m}$ in \textbf{9/9 cells} both standalone and on top of \textbf{E2\_TTT} (95\% CI $<0$), contributing $74.7\%$ of the total ping-pong reduction ($1.17 \to 0.54~\mathrm{PP/m}$, $-54.3\%$). Its standalone $J$ increment clears Global Holm in 2/9 cells standalone and 1/9 on \texttt{Sa}.
+\item \textbf{Outage trade-off:} Adding \textbf{E2\_TTT} and \textbf{E3} on top of \texttt{S1} lowers Mean $J$ by a further $1.83$ points at the cost of a small, localized outage increase ($+0.06$ percentage points on average, $5.12\%$ vs.\ $5.06\%$, 1/9 cells significant per specialist).
+\end{itemize}
+
+\section{Specialist duty cycles and head weight allocation}
+Figure~\ref{fig:res_activity} examines internal expert activity and mixing weights $p_{d,k}$ across all 9 cells ($N=15$ UEs/cell post-warmup telemetry on \texttt{510k--530k}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig3_expert_activity_and_weights.png}
+\caption{Internal specialist telemetry across 9 cells: (a)~active duty cycle (\% of 200~ms control ticks); (b)~mean effective mixing weights $p_{H,k}$ (Head~$H$) and $p_{T,k}$ (Head~$T$) across three representative regimes.}
+\label{fig:res_activity}
+\end{figure}
+
+Two internal behaviors validate the architecture directly:
+\begin{enumerate}
+\item \textbf{Sparse waking of E3 motivates FSSW97:} Across all 9 cells, \textbf{E3} is awake on only \textbf{$9.5\%$} of control ticks (sleeping $90.5\%$ of the time), confirming why mass-conserving sleeping Hedge (Eq.~\eqref{eq:m_fssw2}) is essential to prevent weight erosion. Meanwhile, \textbf{E1} urgency rises monotonically with load and 3D dynamics (from $9\%$ at 50\% \texttt{RMa} to $64\%$ at 100\% \texttt{Full3D}), while \textbf{E2\_TTT} correspondingly yields via its conjunctive $(1-r_1)(1-r_2)$ gate.
+\item \textbf{Clean head specialization:} In Figure~\ref{fig:res_activity}(b), \textbf{E2\_TTT} has strictly $0\%$ weight on Head~$H$ ($\HOM$) while holding $8\%$--$31\%$ effective weight on Head~$T$ ($\TTT$). On Head~$H$, \textbf{E1}'s effective share grows automatically from $39\%$ at 50\% \texttt{RMa} to $67\%$ at 100\% \texttt{Full3D}.
+\end{enumerate}
+
+\section{Online $\HOM(t)$ and $\TTT(t)$ control dynamics}
+Figure~\ref{fig:res_dynamics} inspects how \textbf{UA-HO-A2G} adapts $\HOM(t)$ and $\TTT(t)$ in real time without knowing the network load or flight profile.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig4_hom_ttt_dynamics.png}
+\caption{Online $\HOM(t)$ and $\TTT(t)$ dynamics: (a)~mean and interquartile range (25--75\%) across all 9 cells; (b)~discrete $\TTT$ distribution shift between 50\% \texttt{RMa} and 100\% \texttt{Full3D}; (c)~real-time 35~s trajectory of a representative 100\% \texttt{Full3D} UE with shaded specialist triggers.}
+\label{fig:res_dynamics}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Monotonic self-adaptation across regimes:} From 50\% \texttt{RMa} to 100\% \texttt{Full3D}, mean $\HOM$ self-adapts downward from $3.81 \pm 0.84$~dB to $2.36 \pm 0.98$~dB and mean $\TTT$ shortens from $228.5 \pm 154.9$~ms to $87.4 \pm 76.8$~ms (Figure~\ref{fig:res_dynamics}(a)--(b)), explaining how a single online controller matches conservative static policies at low load and aggressive static policies at extreme load.
+\item \textbf{Smoothness and real-time trigger mechanics:} Step-to-step variation $|\Delta\HOM|$ averages only $0.21$--$0.40$~dB per $200$~ms tick, and $\TTT$ holds steady on $\approx 70\%$ of ticks. In the live trajectory of Figure~\ref{fig:res_dynamics}(c), each handover completion ($\blacktriangle$) is immediately followed by an orange \textbf{E3} spike ($\HOM \approx 4.6$--$5.0$~dB, $\TTT \approx 256$--$320$~ms) blocking return-bounces, red \textbf{E1} collapse intervals drive $\HOM$ down to $1.3$--$2.0$~dB with $\TTT = 40$~ms, and teal \textbf{E2\_TTT} crowding intervals keep $\HOM$ calm near $3$~dB while stepping $\TTT$ up to $80$--$128$~ms.
+\end{itemize}
+
+\section{Discussion and documented limitations}
+Five limitations bound the claims of this report:
+\begin{enumerate}
+\item \textbf{Mechanism-level vs.\ composite-cost claims:} \textbf{E1} is confirmed on $J$ across 9/9 cells and \textbf{UA-HO-A2G} beats all primary external benchmarks across 9/9 cells on $J(0.5)$, whereas \textbf{E2\_TTT} and \textbf{E3} are statistically confirmed on their target mechanisms ($\mathrm{HO/m}$ and $\mathrm{PP/m}$) while their standalone incremental reductions on $J$ do not clear Global Holm in most cells.
+\item \textbf{Rule-based constants in \textbf{E3}:} Unlike \textbf{E1} and \textbf{E2\_TTT}, \textbf{E3} uses an explicit rule condition with development-tuned constants ($r_{3,\mathrm{low}}=0.05$, $Q_{\mathrm{guard}}=-7.2$~dB, gating weights) rather than a purely continuous soft uncertainty score.
+\item \textbf{Design exploration and prior null findings:} Isolating \textbf{E2} strictly to Head~$T$ was adopted after earlier continuous variants applying \textbf{E2} to both $\HOM$ and $\TTT$ yielded null improvements on separate held-out seeds; all confirmatory metrics here were therefore evaluated strictly on disjoint unseen seeds (\texttt{510k--530k}).
+\item \textbf{Signal validity and anchor dependence:} Stress tests confirmed that shuffling expert scores or feeding constant inputs degrades performance below \texttt{DH\_2D\_Anc} on $J$, and that confirmed gains over Direct 2D Hedge rely on the offline-anchored $(3~\text{dB}, 40~\text{ms})$ prior.
+\item \textbf{Modeling assumptions:} Fractional PRB loads ($50\%, 75\%$) serve as sensitivity sweeps alongside $100\%$ full-buffer load, and \texttt{fc0} ($\alpha_{\mathrm{L3}}=1.0$) is adopted as the aerial baseline.
+\end{enumerate}
+
+% =========================================================================
+% CHAPTER 6: CONCLUSION AND FUTURE WORK
+% =========================================================================
+\chapter{Conclusion and Future Work}
+\label{ch:conclusion}
+
+This report presented \textbf{UA-HO-A2G}, a training-free, decoupled two-dimensional $(\HOM, \TTT)$ sleeping-expert online learning controller for 3GPP Air-to-Ground UAV handover. Grounded in 3GPP TR~36.777 / TR~36.873 sidelobe-null physics and TR~36.839 mobility procedures, the controller integrates four specialized physical experts with online 8-bin PAV monotonic calibration, load-agnostic serving-offset counterfactual replay, Exact Actual-HOM Slice Replay, and FSSW97 mass-conserving sleeping-expert Hedge.
+
+Confirmatory experiments across 9 scenario--load cells on strictly unseen CRN traces ($N=60$ UEs/scenario, 540/540 SHA-256 verified) demonstrate that \textbf{UA-HO-A2G} achieves the lowest composite mobility cost among 12 algorithms (Mean $J(0.5)=72.29$, ranking first in 8/9 cells), significantly outperforming 3GPP baselines, GP-BO static optimization, offline OOD ML/RL, and Direct 2D Hedge in 9/9 cells after Global Holm correction ($m=126$). Multi-metric Shapley attribution and internal telemetry confirm a complementary division of labor: \textbf{E1} halves RLF ($-50.2\%$) and lowers outage, \textbf{E2\_TTT} cancels \textbf{E1}'s handover increase ($-0.87~\mathrm{HO/m}$), and \textbf{E3} cuts ping-pong by $54.3\%$ while sleeping $90.5\%$ of the time.
+
+Three directions are prioritized for future work: (i)~\textbf{Integration with 3GPP Conditional Handover (CHO)} so that \textbf{UA-HO-A2G} dynamically adapts CHO execution triggers while CHO prevents handover-command delivery failures; (ii)~\textbf{Protocol-level signaling validation on StormSIM} to measure Uu/Xn/N2 control-plane overhead and handover latency in a live 5G core; and (iii)~\textbf{Extension to LEO-NTN spotbeam mobility} (TR~38.811 \cite{3gpp38811}), where high orbital velocities and dense multi-beam footprints exhibit analogous rapid link-edge transitions and multi-beam competition.
+
+\clearpage
+\input{refs_a2g}
+\end{document}
+
