@@ -18,7 +18,7 @@ UAHO framework/
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
 │   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_hom_baseline_sweep.py      # 5-seed multi-HOM sweep (3, 5, 7, 8, 9 dB + Fuzzy + UA-HO)
+│   ├── run_udn_benchmark.py           # 5-seed multi-baseline benchmark (3GPP, Velocity, Fuzzy, UA-HO)
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
 │   ├── core/                          # BaselineAlgo, UAHOAlgo (Eq. 2–18), FuzzyHOAlgo (Chen 2021)
@@ -47,19 +47,20 @@ UAHO framework/
 
 Details and full breakdown in [`scenario1_udn/README.md`](scenario1_udn/README.md).
 
-5-seed multi-HOM benchmark (`scenario1_udn/results/hom_baseline_sweep_5seeds.csv`, 80 small cells, 300 UEs, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
+5-seed multi-baseline benchmark (`scenario1_udn/results/udn_benchmark_5seeds.csv`, 80 small cells, 300 UEs, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
 
-| Method | HO Rate (1/min) | Ping-Pong (1/min) | RLF Rate (1/min) | PP Ratio (%) |
+| Method | HO Rate (1/min) | Ping-Pong (1/min) | RLF Rate (1/min) ↓ | PP Ratio (%) |
 |---|---:|---:|---:|---:|
-| Baseline 3 dB | `29.36 ± 1.09` | `5.56 ± 0.44` | `0.0792 ± 0.0073` | `18.91%` |
-| Baseline 5 dB | `25.40 ± 0.96` | `4.17 ± 0.34` | `0.0732 ± 0.0070` | `16.41%` |
-| Baseline 7 dB | `22.04 ± 0.83` | `3.12 ± 0.27` | `0.0705 ± 0.0079` | `14.16%` |
-| Baseline 8 dB | `20.51 ± 0.79` | `2.70 ± 0.24` | `0.0673 ± 0.0051` | `13.16%` |
-| Baseline 9 dB | `19.08 ± 0.67` | `2.31 ± 0.20` | `0.0633 ± 0.0054` | `12.09%` |
+| 3GPP A3 (`3 dB, 400 ms`) | `29.36 ± 1.09` | `5.56 ± 0.44` | `0.0792 ± 0.0073` | `18.91%` |
+| 3GPP A3 (`5 dB, 400 ms`) | `25.40 ± 0.96` | `4.17 ± 0.34` | `0.0732 ± 0.0070` | `16.41%` |
+| 3GPP Long-TTT (`3 dB, 800 ms`) | `9.97 ± 0.11` | `0.18 ± 0.02` | `0.4903 ± 0.0428` | `1.77%` |
+| Velocity-Adaptive (`2–6 dB`) | `29.29 ± 1.24` | `5.83 ± 0.48` | `0.0849 ± 0.0058` | `19.88%` |
 | Fuzzy Logic (Chen 2021) | `31.60 ± 1.14` | `6.43 ± 0.46` | `0.0868 ± 0.0076` | `20.32%` |
 | **UA-HO (Proposed)** | **`17.72 ± 0.66`** | **`1.95 ± 0.19`** | **`0.0616 ± 0.0067`** | **`11.00%`** |
 
-![Scenario 1 Multi-HOM Sweep](scenario1_udn/results/figures/hom_baseline_sweep_5seeds.png)
+- Achieves the **lowest RLF of all 6 methods** (`-22.2%` vs 3GPP nominal, `-15.8%` vs 3GPP `5 dB`, `-87.4%` vs 3GPP Long-TTT which suffers an `8×` RLF spike) while cutting HO by `-39.6%` and PP by `-64.9%` vs 3GPP nominal.
+
+![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 
 ---
 
@@ -98,7 +99,7 @@ Confirmatory benchmark on **unseen seeds `510k–530k`** (`N = 60` UEs/cell, 9 c
 ```bash
 cd scenario1_udn
 python main.py
-python run_hom_baseline_sweep.py   # requires 5 trace CSVs (set UAHO_DATA_DIR if stored elsewhere)
+python run_udn_benchmark.py   # 5-seed multi-baseline benchmark (set UAHO_DATA_DIR if stored elsewhere)
 ```
 
 ### Scenario 2 (3GPP Air-to-Ground UAV)

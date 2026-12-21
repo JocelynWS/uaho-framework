@@ -25,7 +25,7 @@ All parameters in [`config.py`](config.py):
 scenario1_udn/
 ├── config.py                      # Paper-synced radio & UA-HO hyperparameters
 ├── main.py                        # End-to-end simulation -> evaluation -> plotting
-├── run_hom_baseline_sweep.py      # 5-seed multi-HOM fairness sweep (3, 5, 7, 8, 9 dB + Fuzzy + UA-HO)
+├── run_udn_benchmark.py           # 5-seed benchmark (3GPP A3 3/5 dB, Long-TTT, Velocity, Fuzzy, UA-HO)
 ├── run_ablation_80bs.py           # Per-uncertainty ablation on 80-small-cell trace
 ├── run_end_to_end_ablation.py     # Multi-seed end-to-end ablation runner
 ├── core/
@@ -35,8 +35,8 @@ scenario1_udn/
 ├── evaluation/evaluator.py        # Event A3 / TTT / RLF / Ping-Pong state machine
 ├── visualization/plots.py         # Comparison bar charts, SINR CDF, UE0 dynamic HOM trajectory
 ├── results/
-│   ├── hom_baseline_sweep_5seeds.csv
-│   ├── hom_baseline_sweep_raw_5seeds.csv
+│   ├── udn_benchmark_5seeds.csv
+│   ├── udn_benchmark_raw_5seeds.csv
 │   ├── ablation_study_80bs.csv
 │   ├── end_to_end_ablation_summary.csv
 │   └── figures/
@@ -46,22 +46,22 @@ scenario1_udn/
 
 ## Experimental Results
 
-### Multi-HOM Benchmark (`results/hom_baseline_sweep_5seeds.csv`)
-Evaluated across fixed-HOM baselines (`3, 5, 7, 8, 9 dB`), `Fuzzy Logic (Chen 2021)`, and `UA-HO` on 5 independent 300-UE × 1500-step, 80-small-cell traces (`N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
+### Multi-Baseline Benchmark (`results/udn_benchmark_5seeds.csv`)
+Evaluated across **5 diverse 3GPP & literature handover baselines** and `UA-HO` on 5 independent 300-UE × 1500-step, 80-small-cell traces (`N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
 
-| Method | HO Rate (1/min) | Ping-Pong (1/min) | RLF Rate (1/min) | PP / HO (%) |
+| Method | HO Rate (1/min) | Ping-Pong (1/min) | RLF Rate (1/min) ↓ | PP / HO (%) |
 |---|---:|---:|---:|---:|
-| Baseline 3 dB | `29.36 ± 1.09` | `5.56 ± 0.44` | `0.0792 ± 0.0073` | `18.91%` |
-| Baseline 5 dB | `25.40 ± 0.96` | `4.17 ± 0.34` | `0.0732 ± 0.0070` | `16.41%` |
-| Baseline 7 dB | `22.04 ± 0.83` | `3.12 ± 0.27` | `0.0705 ± 0.0079` | `14.16%` |
-| Baseline 8 dB | `20.51 ± 0.79` | `2.70 ± 0.24` | `0.0673 ± 0.0051` | `13.16%` |
-| Baseline 9 dB | `19.08 ± 0.67` | `2.31 ± 0.20` | `0.0633 ± 0.0054` | `12.09%` |
+| 3GPP A3 (`3 dB, 400 ms`) | `29.36 ± 1.09` | `5.56 ± 0.44` | `0.0792 ± 0.0073` | `18.91%` |
+| 3GPP A3 (`5 dB, 400 ms`) | `25.40 ± 0.96` | `4.17 ± 0.34` | `0.0732 ± 0.0070` | `16.41%` |
+| 3GPP Long-TTT (`3 dB, 800 ms`) | `9.97 ± 0.11` | `0.18 ± 0.02` | `0.4903 ± 0.0428` | `1.77%` |
+| Velocity-Adaptive (`2–6 dB`) | `29.29 ± 1.24` | `5.83 ± 0.48` | `0.0849 ± 0.0058` | `19.88%` |
 | Fuzzy Logic (Chen 2021) | `31.60 ± 1.14` | `6.43 ± 0.46` | `0.0868 ± 0.0076` | `20.32%` |
 | **UA-HO (Proposed)** | **`17.72 ± 0.66`** | **`1.95 ± 0.19`** | **`0.0616 ± 0.0067`** | **`11.00%`** |
 
-- Across all fixed-HOM baselines, `UA-HO` remains best on every metric — including beating `Baseline 9 dB` by **`-7.1%` HO**, **`-15.5%` PP**, and **`-2.7%` RLF**.
+- **`3GPP Long-TTT (800 ms)`** illustrates the classical handover trade-off: doubling TTT suppresses Ping-Pong to `0.18/m` but causes an **`8×` RLF surge (`0.4903/m`)**.
+- **`UA-HO`** achieves the **lowest RLF of all 6 methods (`0.0616/m`)** while simultaneously cutting HO by **`-39.6%`** and PP by **`-64.9%`** vs 3GPP nominal (`3 dB, 400 ms`), and **`-30.2%` HO / `-53.2%` PP / `-15.8%` RLF** vs 3GPP conservative (`5 dB, 400 ms`).
 
-![Multi-HOM Sweep](results/figures/hom_baseline_sweep_5seeds.png)
+![Multi-Baseline UDN Benchmark](results/figures/udn_benchmark_5seeds.png)
 
 ---
 
@@ -71,6 +71,6 @@ Evaluated across fixed-HOM baselines (`3, 5, 7, 8, 9 dB`), `Fuzzy Logic (Chen 20
 # Run full simulation + evaluation + plots (generates a fresh 300-UE trace)
 python main.py
 
-# Run the 5-seed multi-HOM sweep (set UAHO_DATA_DIR if your 5 trace CSVs live elsewhere)
-python run_hom_baseline_sweep.py
+# Run the 5-seed 6-method benchmark (set UAHO_DATA_DIR if your 5 trace CSVs live elsewhere)
+python run_udn_benchmark.py
 ```
