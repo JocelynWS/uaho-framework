@@ -13,8 +13,33 @@ UA-HO dynamically adapts the Event A3 Handover Margin `HOM(t) ∈ [1.0, 7.0] dB`
 3. **Historical Tracking Uncertainty (`U_his` / `G_hist`)**: Tracks short-horizon SINR prediction credibility over a sliding window (`W = 10`, `μ = 0.02`, `α_EMA = 0.3`, `τ_f = 0.2 s`).
 
 All parameters in [`config.py`](config.py):
-- **Deployment**: `1000 × 1000 m` urban grid (`~80` small cells/km², `R = 120 m`, `h_BS = 6 m`, `f_c = 30 GHz`, `BW = 100 MHz`) overlaid with Macro BS (`f_c = 2 GHz`, `P_tx = 46 dBm`, `BW = 20 MHz`), 3GPP TR 38.901 UMi LOS correlation (`50 m`), AR(1) shadow fading (`d_cor = 20 m`), co-channel reuse-1 (`INTERF_SUPPRESSION_DB = 0.0 dB`).
-- **Radio & 3GPP Timers**: `N = -100 dBm`, `SENSITIVITY = -130 dBm`, `RLF_THRESHOLD = -8.0 dB`, `T310 = 1.0 s` (`RLF_TIMER = 5`), `TTT = 0.4 s` (`TTT_STEPS = 2`), `T_MTS = 1.0 s` (`5` steps).
+
+### Scenario 1A — Urban 5G UDN Setup (`run_udn_benchmark.py`)
+
+| Parameter | Value / Model | Standard / Notes |
+|---|---|---|
+| Simulation Area & Road Grid | `1000 m × 1000 m`, `100 m` Manhattan grid spacing | Dense urban hotspot (`~80 BS/km²`) |
+| Small-Cell Layer (U-Plane) | `~80` small cells, `R = 120 m`, `h_BS = 6 m`, `P_tx = 23 dBm`, `f_c = 30 GHz`, `BW = 100 MHz` | PPP + hotspot clustering |
+| Macro Layer (C-Plane) | Hexagonal Macro BS, `h_BS = 25 m`, `P_tx = 46 dBm`, `f_c = 2.0 GHz`, `BW = 20 MHz` | C/U-plane split anchor |
+| Path Loss & LOS State | 3GPP TR 38.901 UMi-Street Canyon (`50 m` LOS spatial correlation) | Eliminates unphysical step-wise LOS flips |
+| Shadow Fading | AR(1) spatially correlated (`σ = 3 / 5 dB` LOS/NLOS, `d_cor = 20 m`, turn penalty `5 m`) | Gudmundson autocorrelation |
+| Interference & Noise | Co-channel reuse-1 (`INTERF_SUPPRESSION_DB = 0.0 dB`), `N = -100 dBm`, `SENSITIVITY = -130 dBm` | Full co-channel interference |
+| UE Mobility | `100` UEs/seed, mixed speeds (`30%`: `3–10 km/h`, `50%`: `30–60 km/h`, `20%`: `60–90 km/h`), stop-and-go | `600` steps × `Δt = 0.2 s` (`120 s`/UE) |
+| 3GPP Handover & RLF Timers | `TTT = 0.4 s` (`2` steps), `T310 = 1.0 s` (`5` steps, `RLF_THRESHOLD = -8.0 dB`), `T_MTS = 1.0 s` (`5` steps) | Exact Event A3 + Ping-Pong state machine |
+| Benchmark Protocol | `5` independent CRN seeds (`[101, 202, 303, 404, 505]`, `300,000` UE-steps total) | Identical channel traces across all 7 methods |
+
+### Scenario 1B — Heterogeneous Urban UDN → Rural Macro (RMa) Corridor (`run_udn_to_rma_transition.py`)
+
+Designed to verify **zero-shot cross-environment generalization**: the exact same frozen `UA-HO` (`core/algorithms.py` + `config.py`, **zero retuning**) is evaluated as `80` vehicles drive continuously along a `6.0 km` highway corridor (`5` seeds `[701..705]`, `1000` steps × `0.2 s` = `200 s`/UE, `400,000` UE-steps total):
+
+| Corridor Zone | Distance `x` | Base Stations | UE Speed | 3GPP TR 38.901 Propagation Model |
+|---|---|---|---|---|
+| **Zone 1: Dense Urban UDN** | `0 → 1200 m` | `50` Small Cells (`h_BS = 10 m, P_tx = 24 dBm`) + Macro overlay | `20–40 km/h` (`5.5–11.1 m/s`) | **UMi-Street Canyon**: `Pr_LOS(d)`, dual-slope `d_BP`, `σ_SF = 4.0 / 7.82 dB`, `d_cor = 10 / 13 m` |
+| **Zone 2: Suburban Transition** | `1200 → 2000 m` | `10` tapering Small Cells + Macro overlay | Linear ramp `40 → 90 km/h` | Smooth handoff from Small-Cell tier to Macro tier |
+| **Zone 3: Rural Macro Highway** | `2000 → 6000 m` | Sparse Rural Macros (`ISD = 1732 m`, `h_BS = 35 m, P_tx = 46 dBm`, flanking hex neighbors) | `90–120 km/h` (`25.0–33.3 m/s`) | **RMa (`h=5 m, W=20 m`)**: `Pr_LOS = exp(-(d-10)/1000)`, dual-slope `d_BP`, `σ_SF = 4.0 / 8.0 dB`, `d_cor = 37 / 120 m` |
+
+- **Carrier**: Unified co-channel `2.0 GHz` HetNet (`GTX + GRX = 4 dBi`, `N = -100 dBm`, `SENSITIVITY = -130 dBm`) enabling seamless intra-frequency Small-Cell ↔ Rural-Macro handovers.
+- **Why this tests generalization**: Low fixed `HOM` (`1–3 dB`, `Fuzzy`) explodes Ping-Pong in Zone 1 (UDN), whereas high fixed `HOM` (`7–10 dB`) triggers severe high-speed RLF in Zone 3 (RMa). `UA-HO` adapts online across the transition (`HOM: 5.98 dB → 6.40 dB`) with zero retuning.
 
 ---
 

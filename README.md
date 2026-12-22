@@ -1,9 +1,24 @@
 # UA-HO Framework: Uncertainty-Aware Multi-Expert Online Learning for Handover Optimization
 
-Self-contained repository for the **Uncertainty-Aware Handover (UA-HO)** framework across two complementary wireless mobility scenarios:
+Self-contained repository for the **Uncertainty-Aware Handover (UA-HO)** framework evaluated across **three progressive, physically grounded 3GPP wireless mobility scenarios**:
 
-1. **Scenario 1 (`scenario1_udn/`)**: Terrestrial 5G Ultra-Dense Network (UDN) with C/U-plane split (`80` small cells, `300` UEs).
-2. **Scenario 2 (`scenario2_a2g_uav/`)**: 3GPP Air-to-Ground (A2G) UAV mobility (`19`-site / `57`-sector wrap-around 3D cellular network, `3GPP TR 36.777 / TR 36.873 / TR 36.839`, 4-Expert `SynergyE2TTTController`).
+1. **Scenario 1A (`scenario1_udn/`)**: Terrestrial **5G Ultra-Dense Network (UDN)** with C/U-plane split (`1000 × 1000 m`, `~80 BS/km²`, co-channel reuse-1 `0 dB`, 3GPP TR 38.901 UMi).
+2. **Scenario 1B (`scenario1_udn/`)**: **Heterogeneous Urban UDN → Rural Macro (RMa) Highway Corridor** (`6.0 km` non-stationary transition from dense `UMi` city traffic at `20–40 km/h` to sparse `RMa` highway at `90–120 km/h`, `ISD = 1732 m`, **zero-shot** evaluation with frozen UDN parameters).
+3. **Scenario 2 (`scenario2_a2g_uav/`)**: **3GPP Air-to-Ground (A2G) 3D UAV Mobility** (`19`-site / `57`-sector wrap-around cellular network, `3GPP TR 36.777 / TR 36.873 / TR 36.839`, 4-Expert `SynergyE2TTTController` across `9` load × propagation cells).
+
+---
+
+## Scenario Overview & Design Matrix
+
+| Dimension | Scenario 1A: 5G UDN | Scenario 1B: UDN → RMa Corridor | Scenario 2: 3GPP A2G UAV |
+|---|---|---|---|
+| **3GPP Standards** | TR 38.901 (UMi), TS 38.331 | TR 38.901 (UMi + RMa) | TR 36.777, TR 36.873, TR 36.839 |
+| **Deployment / Topology** | `1000 × 1000 m` grid (`~80` small cells/km² + Macro overlay) | `6.0 km` corridor: `50` UMi SCs (`0–1.2 km`) → `10` SCs (`1.2–2 km`) → RMa Macros (`ISD = 1732 m`) | `19`-site × `3`-sector (`57` cells) hex grid with 6-copy wrap-around (`133` images) |
+| **Carrier & Tx Power** | SC: `30 GHz, 23 dBm, h=6 m`<br>Macro: `2 GHz, 46 dBm, h=25 m` | Co-channel `2.0 GHz` HetNet<br>SC: `24 dBm, h=10 m`; RMa: `46 dBm, h=35 m` | `UMa-AV`: `2 GHz, 10°` downtilt, `ISD=500 m`<br>`RMa-AV`: `700 MHz, 6°` downtilt, `ISD=1732 m` |
+| **Channel & Interference** | Co-channel `0 dB`, `50 m` LOS corr., AR(1) SF (`d_cor = 20 m`) | UMi (`σ=4/7.82 dB, d_cor=10/13 m`) → RMa (`σ=4/8 dB, d_cor=37/120 m`) | 3D `8×1` downtilted array (`d_V=0.8λ`), diffuse null-filling (`K=20/10 dB`), `50/75/100%` load |
+| **UE Mobility** | Grid stop-and-go (`3–10 / 30–60 / 60–90 km/h`) | Smooth ramp: `20–40 km/h` (UDN) → `90–120 km/h` (RMa highway) | 3D UAV flight (`60 km/h`, `50–300 m` alt., `Full3D` climb/cruise/descend) |
+| **Evaluation Scale** | `5` CRN seeds (`100` UEs × `600` steps = `300k` UE-steps) | `5` CRN seeds (`80` UEs × `1000` steps = `400k` UE-steps, **zero-shot**) | `9` cells × `N=60` UEs (`510k–530k`, `540/540` SHA-256 CRN, 200k perm. Holm `m=126`) |
+| **Key Challenge** | Frequent small-cell HO vs co-channel RLF | Non-stationary density + `3×` speed shift (fixed HOM fails at both ends) | Sidelobe nulls, severe LoS interference, tight Outage/HOF vs Ping-Pong trade-off |
 
 ---
 

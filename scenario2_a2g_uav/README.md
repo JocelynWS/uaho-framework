@@ -7,14 +7,18 @@ Clean, modular, fully verified implementation of a **3GPP Air-to-Ground (A2G) 3D
 ## System & Algorithm Overview
 
 ### 1. 3GPP A2G 3D Cellular Simulator (`sim/`, `configs/scenarios.py`)
-- **Topology**: `19`-site × `3`-sector (`57` cells) hexagonal cellular network with exact 6-copy wrap-around (`ISD · R(k·60°) · (4, √3)`, `133` unique image coordinates).
-- **Scenarios**:
-  - `UMa-AV` (Urban Macro Aerial, `ISD = 500 m`, `h_BS = 25 m`, `2 GHz`, `10°` electrical downtilt).
-  - `RMa-AV` (Rural Macro Aerial, `ISD = 1732 m`, `h_BS = 35 m`, `700 MHz`, `6°` electrical downtilt).
-  - `Full3D` (3D altitude-varying UAV trajectories across sidelobe transitions).
-  - Evaluated across three traffic load regimes: **`50%`, `75%`, and `100%`** (`9` total test cells).
-- **Channel & Antenna**: `3GPP TR 36.777` LoS probability / pathloss / shadowing + `TR 36.873` Table 7.1-1 3D antenna element with `8×1` vertical electrical downtilt (`d_V = 0.8λ`) and two-component diffuse null-filling (`K = 20 dB` LoS / `10 dB` NLoS).
-- **Protocol (`TR 36.839`)**: `10 ms` L1 tick, `200 ms` L1 RSRP + AR(1) measurement noise (`ρ = 0.95`, `σ = 1.22 dB`), `200 ms` `Q_out` / `100 ms` `Q_in` RLM windows, Event A3, 3-state HOF (Euler primary + Benzaghta parallel log), Ping-Pong (`T_MTS = 1.0 s`), and exact **Common Random Numbers (CRN)** verified by SHA-256 across all compared methods.
+
+Full physical-layer + RRC mobility simulator adhering strictly to **3GPP TR 36.777 (Aerial Vehicles)**, **TR 36.873 (3D Channel/Antenna)**, and **TR 36.839 (Mobility/RLM/HOF)**:
+
+| Component | Detailed Specification |
+|---|---|
+| **Cellular Topology** | `19`-site × `3`-sector (`57` directional cells) hexagonal deployment with exact 6-copy wrap-around (`ISD · R(k·60°) · (4, √3)`, `133` unique image coordinates) eliminating boundary effects. |
+| **Propagation Regimes (3)** | • **`UMa-AV`** (Urban Macro Aerial): `ISD = 500 m`, `h_BS = 25 m`, `f_c = 2.0 GHz`, `10°` electrical downtilt, `h_roof = 20 m`, `P_tx = 46 dBm`.<br>• **`RMa-AV`** (Rural Macro Aerial): `ISD = 1732 m`, `h_BS = 35 m`, `f_c = 700 MHz`, `6°` electrical downtilt, `h_roof = 0 m`, `P_tx = 46 dBm`.<br>• **`Full3D`** (3D Altitude-Varying): Continuous 3D UAV climb/cruise/descend (`50 m ↔ 300 m`) traversing multiple vertical sidelobes & nulls. |
+| **Traffic Load Regimes (3)** | **`50%`, `75%`, and `100%`** fractional interference load → **`3 × 3 = 9` evaluation cells** spanning moderate to extreme LoS co-channel interference. |
+| **3D Antenna & Null-Filling** | TR 36.873 Table 7.1-1 3D element (`SLA_V = 30 dB`, `A_m = 30 dB`) + `8×1` vertical ULA electrical downtilt (`d_V = 0.8λ`) + two-component diffuse null-filling (`K = 20 dB` LoS / `10 dB` NLoS). |
+| **Channel & Measurement** | TR 36.777 height-dependent LoS probability & pathloss (LoS drawn once per site at `t=0`, shared across 3 sectors); spatially correlated shadowing redrawn every `25 m`; `10 ms` L1 tick with `20`-tick pre-roll; `200 ms` L1 RSRP averaging + AR(1) measurement error (`ρ = 0.95`, `σ = 1.22 dB`). |
+| **Mobility & Protocol (TR 36.839)** | UAV speed `60 km/h` (`16.67 m/s`); `200 ms` `Q_out = -8 dB` / `100 ms` `Q_in = -6 dB` RLM windows; `T310 = 1.0 s`; Event A3 (`HOM`, `TTT`); 3-state HOF (Euler *et al.* primary + Benzaghta parallel log); Ping-Pong (`T_MTS = 1.0 s`). |
+| **Statistical Rigor** | Unseen confirmatory seeds **`510k–530k`** (`N = 60` UEs/cell, `540/540` exact SHA-256 CRN matches across all 13 methods); `200,000`-permutation paired tests with Global Holm-Bonferroni correction (`m = 126`). |
 
 ### 2. 4-Expert Synergy Online Controller (`algo/synergy.py`, `configs/algorithm.py`)
 Controls `(HOM, TTT)` dynamically on a `40 ms` tick via a 2D action `(a_HOM, TTT)` with **PAV monotonic calibration**, **Sleeping Fixed-Share Hedge (`FSSW97`)**, and **`D = 3.0 s` delayed counterfactual slice replay**:
