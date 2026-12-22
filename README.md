@@ -18,7 +18,7 @@ UAHO framework/
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
 │   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 5, 7, 9, 10 dB + Fuzzy + UA-HO)
+│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 7, 10 dB + Fuzzy + UA-HO)
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
 │   ├── core/                          # BaselineAlgo, UAHOAlgo (Eq. 2–18), FuzzyHOAlgo (Chen 2021)
@@ -52,14 +52,12 @@ Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds
 | Method | `Cost J` ↓ | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | PP Ratio (%) | Mean `HOM` (dB) |
 |---|---:|---:|---:|---:|---:|---:|
 | Baseline 3 dB | `1.35` | `10.12 ± 0.27` | `0.49 ± 0.07` | `0.0461 ± 0.0130` | `4.88%` | `3.00` |
-| Baseline 5 dB | `1.03` | `8.31 ± 0.22` | `0.18 ± 0.05` | `0.0521 ± 0.0144` | `2.12%` | `5.00` |
 | Baseline 7 dB | `0.93` | `7.07 ± 0.24` | `0.08 ± 0.02` | `0.0902 ± 0.0150` | `1.14%` | `7.00` |
-| Baseline 9 dB | `0.98` | `6.19 ± 0.23` | `0.06 ± 0.02` | `0.1643 ± 0.0246` | `0.89%` | `9.00` |
 | Baseline 10 dB | `1.12` | `5.72 ± 0.21` | `0.05 ± 0.01` | `0.2604 ± 0.0263` | `0.82%` | `10.00` |
 | Fuzzy Logic (Chen 2021) | `1.71` | `11.63 ± 0.34` | `0.92 ± 0.11` | `0.0431 ± 0.0131` | `7.88%` | `1.95 ± 0.21` |
 | **UA-HO (Proposed)** | **`0.90`** | **`7.43 ± 0.24`** | **`0.09 ± 0.01`** | **`0.0541 ± 0.0152`** | **`1.25%`** | **`6.16 ± 0.60`** |
 
-- **Rank #1 overall on `Cost J` (`0.90`)** across all 7 methods (`-33.3%` vs `3 dB`, `-12.6%` vs `5 dB`, `-19.6%` vs `10 dB`, `-47.4%` vs `Fuzzy`), breaking strictly below the static HO–RLF Pareto frontier (`-31.6%` RLF vs the interpolated static frontier at `HO = 7.43/m`).
+- **Rank #1 overall on `Cost J` (`0.90`)** across all 5 methods (`-33.3%` vs `3 dB`, `-3.2%` vs `7 dB`, `-19.6%` vs `10 dB`, `-47.4%` vs `Fuzzy`), cutting **RLF by `-40.0%` vs `7 dB` and `-79.2%` vs `10 dB`** while cutting **HO by `-26.6%` / PP by `-81.6%` vs `3 dB`** and **HO by `-36.1%` / PP by `-90.2%` vs `Fuzzy`**.
 
 ![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 

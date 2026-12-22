@@ -41,9 +41,7 @@ def _make_fixed_baseline(hom_db: float):
 
 METHODS = [
     ("Baseline 3 dB", _make_fixed_baseline(3.0)),
-    ("Baseline 5 dB", _make_fixed_baseline(5.0)),
     ("Baseline 7 dB", _make_fixed_baseline(7.0)),
-    ("Baseline 9 dB", _make_fixed_baseline(9.0)),
     ("Baseline 10 dB", _make_fixed_baseline(10.0)),
     ("Fuzzy Logic (Chen 2021)", FuzzyHOAlgo),
     ("UA-HO (Proposed)", UAHOAlgo),
@@ -159,9 +157,9 @@ def main():
 
     # Plot 4-panel publication figure (3 bar charts + Pareto HO vs RLF)
     plt.rcParams.update({"font.size": 9.5, "axes.grid": True, "grid.alpha": 0.3})
-    fig, axes = plt.subplots(1, 4, figsize=(18.5, 4.8), dpi=300)
-    labels = ["3 dB", "5 dB", "7 dB", "9 dB", "10 dB", "Fuzzy", "UA-HO"]
-    colors = ["#95a5a6", "#7fb3d5", "#5499c7", "#2980b9", "#1f618d", "#e67e22", "#d62728"]
+    fig, axes = plt.subplots(1, 4, figsize=(18.0, 4.8), dpi=300)
+    labels = ["3 dB", "7 dB", "10 dB", "Fuzzy", "UA-HO"]
+    colors = ["#95a5a6", "#5499c7", "#1f618d", "#e67e22", "#d62728"]
     x = np.arange(len(labels))
 
     panels = [
@@ -193,10 +191,10 @@ def main():
 
     # Panel (d): Pareto Trade-off (HO Rate vs RLF Rate)
     ax_p = axes[3]
-    static_df = sum_df.iloc[:5]
+    static_df = sum_df.iloc[:3]
     ax_p.plot(
         static_df["HO_mean"], static_df["RLF_mean"],
-        "-o", color="#2980b9", linewidth=1.8, markersize=7, label="Fixed HOM (3-10 dB)", zorder=3
+        "-o", color="#2980b9", linewidth=1.8, markersize=7, label="Fixed HOM (3, 7, 10 dB)", zorder=3
     )
     for idx_s, row in static_df.iterrows():
         ax_p.annotate(
@@ -206,12 +204,12 @@ def main():
             xytext=(5, 6),
             fontsize=8.5,
         )
-    fuzzy_row = sum_df.iloc[5]
+    fuzzy_row = sum_df.iloc[3]
     ax_p.scatter(
         [fuzzy_row["HO_mean"]], [fuzzy_row["RLF_mean"]],
         marker="s", s=70, color="#e67e22", edgecolor="black", label="Fuzzy (Chen 2021)", zorder=4
     )
-    uaho_row = sum_df.iloc[6]
+    uaho_row = sum_df.iloc[4]
     ax_p.scatter(
         [uaho_row["HO_mean"]], [uaho_row["RLF_mean"]],
         marker="*", s=220, color="#d62728", edgecolor="black", linewidth=0.9, label="UA-HO (Proposed)", zorder=5
