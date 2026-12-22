@@ -18,10 +18,10 @@ UAHO framework/
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
 │   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 7, 10 dB + Fuzzy + UA-HO)
+│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 7, 10 dB + Fuzzy + RF + UA-HO)
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
-│   ├── core/                          # BaselineAlgo, UAHOAlgo (Eq. 2–18), FuzzyHOAlgo (Chen 2021)
+│   ├── core/                          # BaselineAlgo, UAHOAlgo, FuzzyHOAlgo (Chen 2021), RFHOAlgo (Offline RF)
 │   ├── simulation/                    # 5G UDN C/U-plane split simulator & mobility engine
 │   ├── evaluation/                    # Event A3 / TTT / RLF / Ping-Pong state machine
 │   ├── visualization/                 # Metric comparison, SINR CDF & HOM adaptation plots
@@ -55,9 +55,10 @@ Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds
 | Baseline 7 dB | `0.93` | `7.07 ± 0.24` | `0.08 ± 0.02` | `0.0902 ± 0.0150` | `1.14%` | `7.00` |
 | Baseline 10 dB | `1.12` | `5.72 ± 0.21` | `0.05 ± 0.01` | `0.2604 ± 0.0263` | `0.82%` | `10.00` |
 | Fuzzy Logic (Chen 2021) | `1.71` | `11.63 ± 0.34` | `0.92 ± 0.11` | `0.0431 ± 0.0131` | `7.88%` | `1.95 ± 0.21` |
+| Random Forest (Offline) | `1.27` | `9.63 ± 0.25` | `0.43 ± 0.08` | `0.0471 ± 0.0104` | `4.45%` | `3.92 ± 0.59` |
 | **UA-HO (Proposed)** | **`0.90`** | **`7.43 ± 0.24`** | **`0.09 ± 0.01`** | **`0.0541 ± 0.0152`** | **`1.25%`** | **`6.16 ± 0.60`** |
 
-- **Rank #1 overall on `Cost J` (`0.90`)** across all 5 methods (`-33.3%` vs `3 dB`, `-3.2%` vs `7 dB`, `-19.6%` vs `10 dB`, `-47.4%` vs `Fuzzy`), cutting **RLF by `-40.0%` vs `7 dB` and `-79.2%` vs `10 dB`** while cutting **HO by `-26.6%` / PP by `-81.6%` vs `3 dB`** and **HO by `-36.1%` / PP by `-90.2%` vs `Fuzzy`**.
+- **Rank #1 overall on `Cost J` (`0.90`)** across all 6 methods (`-33.3%` vs `3 dB`, `-3.2%` vs `7 dB`, `-19.6%` vs `10 dB`, `-29.1%` vs `Random Forest`, `-47.4%` vs `Fuzzy`), cutting **RLF by `-40.0%` vs `7 dB` and `-79.2%` vs `10 dB`** while cutting **HO by `-22.8%` / PP by `-79.1%` vs `Random Forest`** and **HO by `-36.1%` / PP by `-90.2%` vs `Fuzzy`**.
 
 ![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 
