@@ -24,7 +24,7 @@ if str(ROOT) not in sys.path:
 import config
 from core.algorithms import BaselineAlgo, UAHOAlgo
 from core.fuzzy_algo import FuzzyHOAlgo
-from core.rf_algo import RFHOAlgo, train_rf_model
+from core.ql_algo import QLearningHOAlgo
 from evaluation.evaluator import UEState
 from simulation.simulation import CellularNetworkReceivedPower
 
@@ -45,15 +45,14 @@ METHODS = [
     ("Baseline 7 dB", _make_fixed_baseline(7.0)),
     ("Baseline 10 dB", _make_fixed_baseline(10.0)),
     ("Fuzzy Logic (Chen 2021)", FuzzyHOAlgo),
-    ("Random Forest (Offline)", RFHOAlgo),
+    ("Q-Learning (RL)", QLearningHOAlgo),
     ("UA-HO (Proposed)", UAHOAlgo),
 ]
 
 
 def _worker_seed(args):
-    seed_idx, seed_val, rf_model = args
+    seed_idx, seed_val = args
     t0 = time.perf_counter()
-    RFHOAlgo._SHARED_MODEL = rf_model
 
     sim = CellularNetworkReceivedPower(
         num_ues=NUM_UES_BENCH,
@@ -119,10 +118,9 @@ def main():
         flush=True,
     )
 
-    rf_model = train_rf_model(train_seed=999)
     all_rows = []
     with ProcessPoolExecutor(max_workers=len(SEEDS)) as ex:
-        for seed_rows in ex.map(_worker_seed, [(i, s, rf_model) for i, s in enumerate(SEEDS, 1)]):
+        for seed_rows in ex.map(_worker_seed, list(enumerate(SEEDS, 1))):
             all_rows.extend(seed_rows)
 
     raw_df = pd.DataFrame(all_rows)
@@ -162,7 +160,7 @@ def main():
     # Plot 4-panel publication figure (3 bar charts + Pareto HO vs RLF)
     plt.rcParams.update({"font.size": 9.5, "axes.grid": True, "grid.alpha": 0.3})
     fig, axes = plt.subplots(1, 4, figsize=(18.5, 4.8), dpi=300)
-    labels = ["3 dB", "7 dB", "10 dB", "Fuzzy", "RF", "UA-HO"]
+    labels = ["3 dB", "7 dB", "10 dB", "Fuzzy", "Q-Learn", "UA-HO"]
     colors = ["#95a5a6", "#5499c7", "#1f618d", "#e67e22", "#8e44ad", "#d62728"]
     x = np.arange(len(labels))
 
@@ -213,10 +211,10 @@ def main():
         [fuzzy_row["HO_mean"]], [fuzzy_row["RLF_mean"]],
         marker="s", s=70, color="#e67e22", edgecolor="black", label="Fuzzy (Chen 2021)", zorder=4
     )
-    rf_row = sum_df.iloc[4]
+    ql_row = sum_df.iloc[4]
     ax_p.scatter(
-        [rf_row["HO_mean"]], [rf_row["RLF_mean"]],
-        marker="^", s=85, color="#8e44ad", edgecolor="black", label="Random Forest", zorder=4
+        [ql_row["HO_mean"]], [ql_row["RLF_mean"]],
+        marker="^", s=85, color="#8e44ad", edgecolor="black", label="Q-Learning (RL)", zorder=4
     )
     uaho_row = sum_df.iloc[5]
     ax_p.scatter(
