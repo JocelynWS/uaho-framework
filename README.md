@@ -12,13 +12,16 @@ Self-contained repository for the **Uncertainty-Aware Handover (UA-HO)** framewo
 ```text
 UAHO framework/
 ├── README.md                          # Project overview & summary results
+├── requirements.txt                   # Python dependencies (pip install -r requirements.txt)
+├── LICENSE                            # MIT License
 ├── .gitignore
 │
-├── scenario1_udn/                     # Scenario 1: Terrestrial 5G UDN (UA-HO)
+├── scenario1_udn/                     # Scenario 1: Terrestrial 5G UDN + UDN->RMa Transition (UA-HO)
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
-│   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
+│   ├── config.py                      # Radio & UA-HO parameters
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (1, 3, 7, 10 dB + Fuzzy + Q-Learning + UA-HO)
+│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN UDN benchmark (1, 3, 7, 10 dB + Fuzzy + Q-Learning + UA-HO)
+│   ├── run_udn_to_rma_transition.py   # Self-contained 5-seed 3GPP TR 38.901 UDN -> Rural Macro (RMa) transition benchmark
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
 │   ├── core/                          # BaselineAlgo, UAHOAlgo, FuzzyHOAlgo (Chen 2021), QLearningHOAlgo (RL)
@@ -63,6 +66,24 @@ Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds
 
 ![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 
+#### 1B. Zero-Shot Cross-Environment Generalization: Urban UDN → Rural Macro (RMa) Highway (`scenario1_udn/results/udn_to_rma_5seeds.csv`)
+
+To verify that `UA-HO` is not overfitted to UDN, we evaluate the **exact same frozen `UA-HO` (zero retuning)** on a `6.0 km` 3GPP TR 38.901 heterogeneous corridor (`5` seeds, `80` UEs × `1000` steps/seed): Dense Urban UDN (`x ∈ [0, 1.2 km]`, `50` small cells, `20–40 km/h`, `UMi`) → Suburban Transition (`1.2–2.0 km`) → Rural Macro Highway (`2.0–6.0 km`, `ISD = 1732 m`, `90–120 km/h`, `RMa`):
+
+| Method | `Cost J` ↓ | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | `HOM` (UDN → RMa) |
+|---|---:|---:|---:|---:|---:|
+| Baseline 1 dB | `2.44` | `12.36 ± 0.51` | `2.02 ± 0.10` | `0.0961 ± 0.0265` | `1.00 → 1.00` |
+| Baseline 3 dB | `1.34` | `8.82 ± 0.40` | `0.52 ± 0.02` | `0.1014 ± 0.0242` | `3.00 → 3.00` |
+| Baseline 7 dB | `1.28` | `5.53 ± 0.36` | `0.06 ± 0.02` | `0.3521 ± 0.0758` | `7.00 → 7.00` |
+| Baseline 10 dB | `2.66` | `3.88 ± 0.23` | `0.02 ± 0.01` | `1.1314 ± 0.1108` | `10.00 → 10.00` |
+| Fuzzy Logic (Chen 2021) | `1.85` | `10.77 ± 0.49` | `1.18 ± 0.03` | `0.0938 ± 0.0200` | `1.91 → 1.93` |
+| Q-Learning (RL) | `1.24` | `7.46 ± 0.32` | `0.28 ± 0.05` | `0.1779 ± 0.0296` | `3.87 → 4.13` |
+| **UA-HO (Zero-Shot)** | **`1.00`** | **`5.96 ± 0.35`** | **`0.08 ± 0.03`** | **`0.1847 ± 0.0412`** | **`5.98 → 6.40`** |
+
+- **Rank #1 overall (`Cost J = 1.00`)** with an even wider margin (`-19.4%` vs `Q-Learning`, `-21.9%` vs `7 dB`, `-25.4%` vs `3 dB`, `-45.9%` vs `Fuzzy`, `-62.4%` vs `10 dB`), cutting RLF by `-47.5%` vs `7 dB` and `-83.7%` vs `10 dB` while automatically shifting `HOM` from `5.98 dB` (UDN) to `6.40 dB` (RMa).
+
+![Scenario 1B UDN-to-RMa Transition](scenario1_udn/results/figures/udn_to_rma_5seeds.png)
+
 ---
 
 ### Scenario 2 — 3GPP Air-to-Ground UAV (`scenario2_a2g_uav/`)
@@ -96,11 +117,16 @@ Confirmatory benchmark on **unseen seeds `510k–530k`** (`N = 60` UEs/cell, 9 c
 
 ## Quick Start
 
-### Scenario 1 (Terrestrial 5G UDN)
+```bash
+pip install -r requirements.txt
+```
+
+### Scenario 1 (Terrestrial 5G UDN & UDN → RMa Transition)
 ```bash
 cd scenario1_udn
-python main.py
-python run_udn_benchmark.py   # Self-contained 5-seed CRN benchmark (generates traces & plots)
+python run_udn_benchmark.py           # Self-contained 5-seed CRN UDN benchmark
+python run_udn_to_rma_transition.py   # Self-contained 5-seed 3GPP TR 38.901 UDN -> RMa benchmark
+python main.py                        # Full interactive/headless UDN simulation
 ```
 
 ### Scenario 2 (3GPP Air-to-Ground UAV)

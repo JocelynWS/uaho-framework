@@ -24,7 +24,8 @@ All parameters in [`config.py`](config.py):
 scenario1_udn/
 ├── config.py                      # Paper-synced radio & UA-HO hyperparameters
 ├── main.py                        # End-to-end simulation -> evaluation -> plotting
-├── run_udn_benchmark.py           # 5-seed benchmark (3GPP A3 3/5 dB, Long-TTT, Velocity, Fuzzy, UA-HO)
+├── run_udn_benchmark.py           # Self-contained 5-seed UDN benchmark (1, 3, 7, 10 dB + Fuzzy + Q-Learning + UA-HO)
+├── run_udn_to_rma_transition.py   # Self-contained 5-seed 3GPP TR 38.901 UDN -> RMa highway transition benchmark
 ├── run_ablation_80bs.py           # Per-uncertainty ablation on 80-small-cell trace
 ├── run_end_to_end_ablation.py     # Multi-seed end-to-end ablation runner
 ├── core/
@@ -64,14 +65,35 @@ Evaluated across **fixed-HOM 3GPP baselines (`1, 3, 7, 10 dB`)**, `Fuzzy Logic (
 
 ![Multi-Baseline UDN Benchmark](results/figures/udn_benchmark_5seeds.png)
 
+### Cross-Environment Generalization: 3GPP TR 38.901 UDN (UMi) → Rural Macro (RMa) (`results/udn_to_rma_5seeds.csv`)
+To prove `UA-HO` generalizes beyond pure UDN without any parameter retuning (zero-shot), we simulate vehicles driving along a **`6.0 km` corridor** (`5` seeds, `80` UEs × `1000` steps/seed):
+- **Zone 1 (`x ∈ [0, 1.2 km]`, UMi UDN)**: `50` small cells (`h_BS = 10 m, P_tx = 24 dBm`), speed `20–40 km/h`, `σ_SF = 4.0 / 7.82 dB`, `d_cor = 10 / 13 m`.
+- **Zone 2 (`x ∈ [1.2, 2.0 km]`, Transition)**: `10` tapering small cells, vehicle accelerates `40 → 90 km/h`.
+- **Zone 3 (`x ∈ [2.0, 6.0 km]`, RMa Highway)**: Sparse Rural Macro BSs (`ISD = 1732 m`, `h_BS = 35 m, P_tx = 46 dBm`), speed `90–120 km/h`, 3GPP TR 38.901 RMa pathloss & LOS (`Pr_LOS = exp(-(d-10)/1000)`), `σ_SF = 4.0 / 8.0 dB`, `d_cor = 37 / 120 m`.
+
+| Method | `Cost J` ↓ | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | `HOM` (UDN → RMa) |
+|---|---:|---:|---:|---:|---:|
+| Baseline 1 dB | `2.44` | `12.36 ± 0.51` | `2.02 ± 0.10` | `0.0961 ± 0.0265` | `1.00 → 1.00` |
+| Baseline 3 dB | `1.34` | `8.82 ± 0.40` | `0.52 ± 0.02` | `0.1014 ± 0.0242` | `3.00 → 3.00` |
+| Baseline 7 dB | `1.28` | `5.53 ± 0.36` | `0.06 ± 0.02` | `0.3521 ± 0.0758` | `7.00 → 7.00` |
+| Baseline 10 dB | `2.66` | `3.88 ± 0.23` | `0.02 ± 0.01` | `1.1314 ± 0.1108` | `10.00 → 10.00` |
+| Fuzzy Logic (Chen 2021) | `1.85` | `10.77 ± 0.49` | `1.18 ± 0.03` | `0.0938 ± 0.0200` | `1.91 → 1.93` |
+| Q-Learning (RL) | `1.24` | `7.46 ± 0.32` | `0.28 ± 0.05` | `0.1779 ± 0.0296` | `3.87 → 4.13` |
+| **UA-HO (Zero-Shot)** | **`1.00`** | **`5.96 ± 0.35`** | **`0.08 ± 0.03`** | **`0.1847 ± 0.0412`** | **`5.98 → 6.40`** |
+
+![UDN-to-RMa Transition Benchmark](results/figures/udn_to_rma_5seeds.png)
+
 ---
 
 ## How to Run
 
 ```bash
+# Run the self-contained 5-seed CRN UDN benchmark
+python run_udn_benchmark.py
+
+# Run the self-contained 5-seed 3GPP TR 38.901 UDN -> RMa transition benchmark
+python run_udn_to_rma_transition.py
+
 # Run full simulation + evaluation + plots
 python main.py
-
-# Run the self-contained 5-seed CRN benchmark (generates traces, CSVs & 4-panel figure)
-python run_udn_benchmark.py
 ```
