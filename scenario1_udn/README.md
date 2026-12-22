@@ -47,10 +47,11 @@ scenario1_udn/
 ## Experimental Results
 
 ### Multi-Baseline CRN Benchmark (`results/udn_benchmark_5seeds.csv`)
-Evaluated across **fixed-HOM 3GPP baselines (`3, 7, 10 dB`)**, `Fuzzy Logic (Chen 2021)`, `Q-Learning (RL)` (online tabular RL over `(SINR, speed)`), and `UA-HO` (unmodified `core/algorithms.py`) on 5 independent `1000 × 1000 m` (`~80 BS/km²`, `100` UEs × `600` steps/seed, co-channel `0 dB`, `50 m` UMi LOS correlation, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`). Composite mobility cost: `J = 2·RLF/m + 0.5·PP/m + 0.1·HO/m` (lower is better):
+Evaluated across **fixed-HOM 3GPP baselines (`1, 3, 7, 10 dB`)**, `Fuzzy Logic (Chen 2021)`, `Q-Learning (RL)` (online tabular RL over `(SINR, speed)`), and `UA-HO` (unmodified `core/algorithms.py`) on 5 independent `1000 × 1000 m` (`~80 BS/km²`, `100` UEs × `600` steps/seed, co-channel `0 dB`, `50 m` UMi LOS correlation, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`). Composite mobility cost: `J = 2·RLF/m + 0.5·PP/m + 0.1·HO/m` (lower is better):
 
 | Method | `Cost J` ↓ | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | PP / HO (%) | Mean `HOM` (dB) |
 |---|---:|---:|---:|---:|---:|---:|
+| Baseline 1 dB | `2.26` | `13.45 ± 0.43` | `1.66 ± 0.15` | `0.0431 ± 0.0126` | `12.33%` | `1.00` |
 | Baseline 3 dB | `1.35` | `10.12 ± 0.27` | `0.49 ± 0.07` | `0.0461 ± 0.0130` | `4.88%` | `3.00` |
 | Baseline 7 dB | `0.93` | `7.07 ± 0.24` | `0.08 ± 0.02` | `0.0902 ± 0.0150` | `1.14%` | `7.00` |
 | Baseline 10 dB | `1.12` | `5.72 ± 0.21` | `0.05 ± 0.01` | `0.2604 ± 0.0263` | `0.82%` | `10.00` |
@@ -58,8 +59,8 @@ Evaluated across **fixed-HOM 3GPP baselines (`3, 7, 10 dB`)**, `Fuzzy Logic (Che
 | Q-Learning (RL) | `1.19` | `9.07 ± 0.32` | `0.30 ± 0.02` | `0.0641 ± 0.0139` | `3.31%` | `4.11 ± 2.04` |
 | **UA-HO (Proposed)** | **`0.90`** | **`7.43 ± 0.24`** | **`0.09 ± 0.01`** | **`0.0541 ± 0.0152`** | **`1.25%`** | **`6.16 ± 0.60`** |
 
-- Raising fixed `HOM` from `3 dB → 10 dB` exhibits the classic UDN trade-off: HO/PP decrease, but **RLF surges `5.6×` (`0.0461 → 0.2604/m`)**. Meanwhile, `Q-Learning (RL)` suffers exploration overhead (`HOM = 4.11 ± 2.04 dB`), and `Fuzzy Logic (Chen 2021)` (`~1.95 dB`) incurs `10×` higher Ping-Pong.
-- **`UA-HO`** ranks **#1 overall (`J = 0.90`)** across all 6 methods, strictly dominating `Q-Learning (RL)` on **every single metric** (`-24.4%` Cost J, `-18.1%` HO, `-70.0%` PP, `-15.6%` RLF) and breaking strictly below the static HO–RLF Pareto frontier.
+- Fixed `HOM` from `1 dB → 10 dB` forms a textbook U-curve on `Cost J` (`2.26 → 1.35 → 0.93 → 1.12`): `1 dB` hits the irreducible physical RLF floor (`0.0431/m`) at the expense of `18×` Ping-Pong (`1.66/m`), whereas `10 dB` drives RLF up `6×` (`0.2604/m`).
+- **`UA-HO`** ranks **#1 overall (`J = 0.90`)** across all 7 methods, strictly dominating `Q-Learning (RL)` on **every single metric** (`-24.4%` Cost J, `-18.1%` HO, `-70.0%` PP, `-15.6%` RLF) and breaking strictly below the static HO–RLF Pareto frontier.
 
 ![Multi-Baseline UDN Benchmark](results/figures/udn_benchmark_5seeds.png)
 

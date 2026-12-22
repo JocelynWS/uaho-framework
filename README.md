@@ -18,7 +18,7 @@ UAHO framework/
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
 │   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 7, 10 dB + Fuzzy + Q-Learning + UA-HO)
+│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (1, 3, 7, 10 dB + Fuzzy + Q-Learning + UA-HO)
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
 │   ├── core/                          # BaselineAlgo, UAHOAlgo, FuzzyHOAlgo (Chen 2021), QLearningHOAlgo (RL)
@@ -51,6 +51,7 @@ Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds
 
 | Method | `Cost J` ↓ | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | PP Ratio (%) | Mean `HOM` (dB) |
 |---|---:|---:|---:|---:|---:|---:|
+| Baseline 1 dB | `2.26` | `13.45 ± 0.43` | `1.66 ± 0.15` | `0.0431 ± 0.0126` | `12.33%` | `1.00` |
 | Baseline 3 dB | `1.35` | `10.12 ± 0.27` | `0.49 ± 0.07` | `0.0461 ± 0.0130` | `4.88%` | `3.00` |
 | Baseline 7 dB | `0.93` | `7.07 ± 0.24` | `0.08 ± 0.02` | `0.0902 ± 0.0150` | `1.14%` | `7.00` |
 | Baseline 10 dB | `1.12` | `5.72 ± 0.21` | `0.05 ± 0.01` | `0.2604 ± 0.0263` | `0.82%` | `10.00` |
@@ -58,7 +59,7 @@ Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds
 | Q-Learning (RL) | `1.19` | `9.07 ± 0.32` | `0.30 ± 0.02` | `0.0641 ± 0.0139` | `3.31%` | `4.11 ± 2.04` |
 | **UA-HO (Proposed)** | **`0.90`** | **`7.43 ± 0.24`** | **`0.09 ± 0.01`** | **`0.0541 ± 0.0152`** | **`1.25%`** | **`6.16 ± 0.60`** |
 
-- **Rank #1 overall on `Cost J` (`0.90`)** across all 6 methods (`-33.3%` vs `3 dB`, `-3.2%` vs `7 dB`, `-19.6%` vs `10 dB`, `-24.4%` vs `Q-Learning`, `-47.4%` vs `Fuzzy`), strictly dominating `Q-Learning (RL)` on **every metric** (`-18.1%` HO, `-70.0%` PP, `-15.6%` RLF) while cutting **RLF by `-40.0%` vs `7 dB` and `-79.2%` vs `10 dB`**.
+- **Rank #1 overall on `Cost J` (`0.90`)** across all 7 methods (`-60.2%` vs `1 dB`, `-33.3%` vs `3 dB`, `-3.2%` vs `7 dB`, `-19.6%` vs `10 dB`, `-24.4%` vs `Q-Learning`, `-47.4%` vs `Fuzzy`), strictly dominating `Q-Learning (RL)` on **every metric** (`-18.1%` HO, `-70.0%` PP, `-15.6%` RLF) while breaking below the full `1–10 dB` static U-curve (`2.26 → 1.35 → 0.93 → 1.12`).
 
 ![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 
