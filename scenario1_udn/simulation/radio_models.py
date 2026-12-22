@@ -47,7 +47,7 @@ class RadioModel:
         same link could be evaluated as NLOS for serving selection but LOS when
         logged as a neighbor, producing inconsistent RSRP/SINR in the CSV.
         """
-        key = (int(round(ue_x / 5.0)), int(round(ue_y / 5.0)), bs_idx)
+        key = (int(round(ue_x / 50.0)), int(round(ue_y / 50.0)), bs_idx)
         hit = self.sim.path_los_cache.get(key)
         if hit is not None:
             return hit

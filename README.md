@@ -18,7 +18,7 @@ UAHO framework/
 │   ├── README.md                      # Detailed Scenario 1 setup, algorithm & results
 │   ├── config.py                      # Radio & UA-HO parameters synced with paper Table I & II
 │   ├── main.py                        # End-to-end 80-small-cell simulation + evaluation + plots
-│   ├── run_udn_benchmark.py           # 5-seed multi-baseline benchmark (3GPP, Velocity, Fuzzy, UA-HO)
+│   ├── run_udn_benchmark.py           # Self-contained 5-seed CRN benchmark (3, 5, 7, 9, 10 dB + Fuzzy + UA-HO)
 │   ├── run_ablation_80bs.py           # Uncertainty factor ablation script
 │   ├── run_end_to_end_ablation.py     # Full end-to-end ablation runner
 │   ├── core/                          # BaselineAlgo, UAHOAlgo (Eq. 2–18), FuzzyHOAlgo (Chen 2021)
@@ -47,18 +47,19 @@ UAHO framework/
 
 Details and full breakdown in [`scenario1_udn/README.md`](scenario1_udn/README.md).
 
-5-seed multi-baseline benchmark (`scenario1_udn/results/udn_benchmark_5seeds.csv`, 80 small cells, 300 UEs, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
+Self-contained 5-seed CRN benchmark (`scenario1_udn/results/udn_benchmark_5seeds.csv`, `1000 × 1000 m`, `~80 BS/km²`, `100` UEs × `600` steps/seed, co-channel reuse-1 `0 dB`, 3GPP TR 38.901 UMi `50 m` LOS correlation, `N = -100 dBm, Δt = 0.2 s, T310 = 1.0 s`):
 
-| Method | HO Rate (1/min) | Ping-Pong (1/min) | RLF Rate (1/min) ↓ | PP Ratio (%) |
-|---|---:|---:|---:|---:|
-| 3GPP A3 (`3 dB, 400 ms`) | `29.36 ± 1.09` | `5.56 ± 0.44` | `0.0792 ± 0.0073` | `18.91%` |
-| 3GPP A3 (`5 dB, 400 ms`) | `25.40 ± 0.96` | `4.17 ± 0.34` | `0.0732 ± 0.0070` | `16.41%` |
-| 3GPP Long-TTT (`3 dB, 800 ms`) | `9.97 ± 0.11` | `0.18 ± 0.02` | `0.4903 ± 0.0428` | `1.77%` |
-| Velocity-Adaptive (`2–6 dB`) | `29.29 ± 1.24` | `5.83 ± 0.48` | `0.0849 ± 0.0058` | `19.88%` |
-| Fuzzy Logic (Chen 2021) | `31.60 ± 1.14` | `6.43 ± 0.46` | `0.0868 ± 0.0076` | `20.32%` |
-| **UA-HO (Proposed)** | **`17.72 ± 0.66`** | **`1.95 ± 0.19`** | **`0.0616 ± 0.0067`** | **`11.00%`** |
+| Method | HO Rate (1/min) ↓ | Ping-Pong (1/min) ↓ | RLF Rate (1/min) ↓ | PP Ratio (%) | Mean `HOM` (dB) |
+|---|---:|---:|---:|---:|---:|
+| Baseline 3 dB | `10.12 ± 0.27` | `0.49 ± 0.07` | `0.0461 ± 0.0130` | `4.88%` | `3.00` |
+| Baseline 5 dB | `8.31 ± 0.22` | `0.18 ± 0.05` | `0.0521 ± 0.0144` | `2.12%` | `5.00` |
+| Baseline 7 dB | `7.07 ± 0.24` | `0.08 ± 0.02` | `0.0902 ± 0.0150` | `1.14%` | `7.00` |
+| Baseline 9 dB | `6.19 ± 0.23` | `0.06 ± 0.02` | `0.1643 ± 0.0246` | `0.89%` | `9.00` |
+| Baseline 10 dB | `5.72 ± 0.21` | `0.05 ± 0.01` | `0.2604 ± 0.0263` | `0.82%` | `10.00` |
+| Fuzzy Logic (Chen 2021) | `11.63 ± 0.34` | `0.92 ± 0.11` | `0.0431 ± 0.0131` | `7.88%` | `1.95 ± 0.21` |
+| **UA-HO (Proposed)** | **`7.43 ± 0.24`** | **`0.09 ± 0.01`** | **`0.0541 ± 0.0152`** | **`1.25%`** | **`6.16 ± 0.60`** |
 
-- Achieves the **lowest RLF of all 6 methods** (`-22.2%` vs 3GPP nominal, `-15.8%` vs 3GPP `5 dB`, `-87.4%` vs 3GPP Long-TTT which suffers an `8×` RLF spike) while cutting HO by `-39.6%` and PP by `-64.9%` vs 3GPP nominal.
+- Breaks strictly below the static HO–RLF Pareto frontier (`-31.6%` RLF vs the interpolated static frontier at `HO = 7.43/m`), cutting **RLF by `-40.0%` vs `7 dB`, `-67.1%` vs `9 dB`, `-79.2%` vs `10 dB`** while cutting **HO by `-26.6%` / PP by `-81.6%` vs `3 dB`** and **HO by `-10.6%` / PP by `-50.0%` vs `5 dB`**.
 
 ![Scenario 1 Multi-Baseline Benchmark](scenario1_udn/results/figures/udn_benchmark_5seeds.png)
 
@@ -99,7 +100,7 @@ Confirmatory benchmark on **unseen seeds `510k–530k`** (`N = 60` UEs/cell, 9 c
 ```bash
 cd scenario1_udn
 python main.py
-python run_udn_benchmark.py   # 5-seed multi-baseline benchmark (set UAHO_DATA_DIR if stored elsewhere)
+python run_udn_benchmark.py   # Self-contained 5-seed CRN benchmark (generates traces & plots)
 ```
 
 ### Scenario 2 (3GPP Air-to-Ground UAV)

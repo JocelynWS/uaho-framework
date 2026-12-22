@@ -30,7 +30,7 @@ SMALL_CELL_RADIUS = 120.0
 SF_SIGMA_SC = {'LOS': 3.0, 'NLOS': 5.0}
 SC_N_GATEWAYS = 3
 
-INTERF_SUPPRESSION_DB = 25.0
+INTERF_SUPPRESSION_DB = 0.0
 RLF_THRESHOLD = -8.0
 RLF_TIMER = 5
 REEST_TIMER = 8
@@ -54,17 +54,17 @@ RAMP_DURATION_STEPS = 2
 # ==============================================================================
 ALGORITHM = 'UA-HO'
 UAHO_HOM_MIN = 1.0          # Minimum handover margin (dB)
-UAHO_HOM_MAX = 10.0         # Maximum handover margin (dB)
+UAHO_HOM_MAX = 7.0          # Maximum handover margin (dB) — realistic 3GPP UDN range
 UAHO_HOM_BASE = 3.0         # Baseline nominal margin (dB)
 
-UAHO_GAMMA = 0.02           # gamma: Density sensitivity
-UAHO_TAU_RSRP = 3.0         # tau_RSRP: Power selectivity (density)
-UAHO_LAMBDA_V = 0.01        # lambda_v: Velocity sensitivity
-UAHO_BETA = 2.0             # beta: Directional sigmoid steepness
+UAHO_GAMMA = 0.15           # gamma: Density sensitivity
+UAHO_TAU_RSRP = 6.0         # tau_RSRP: Power selectivity (co-channel interference density)
+UAHO_LAMBDA_V = 0.25        # lambda_v: Velocity sensitivity
+UAHO_BETA = 6.0             # beta: Directional sigmoid steepness
 UAHO_ALPHA_EMA = 0.3        # alpha_EMA: EMA smoothing coeff. (SINR slope)
-UAHO_ALPHA_KIN = 0.05       # alpha_kin: EMA smoothing coeff. (kinematic S(t))
+UAHO_ALPHA_KIN = 0.50       # alpha_kin: EMA smoothing coeff. (kinematic S(t))
 UAHO_TAU_F = 0.2            # tau_f: Forecast horizon (s)
-UAHO_MU = 1.0               # mu: History sensitivity
+UAHO_MU = 0.02              # mu: History sensitivity (calibrated for correlated channel)
 UAHO_DELTA_PEN = 2.0        # Delta_pen: Uncertainty penalty offset
 UAHO_KAPPA = 1.0            # kappa: Calibration weight
 UAHO_DELTA = 3.0            # delta: Calibration threshold (dB)

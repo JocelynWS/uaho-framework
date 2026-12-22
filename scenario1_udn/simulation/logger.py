@@ -7,7 +7,7 @@ from datetime import datetime
 
 _DIR_VEC = {0: (1.0, 0.0), 1: (0.0, 1.0), 2: (-1.0, 0.0), 3: (0.0, -1.0)}
 
-NEIGHBOUR_RSRP_THRESHOLD = -100.0
+NEIGHBOUR_RSRP_THRESHOLD = -130.0
 
 
 class SimulationLogger:
